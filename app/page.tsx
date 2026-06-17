@@ -11,6 +11,18 @@ type Task = {
   done: boolean;
 };
 
+type WeatherItem = {
+  max: number;
+  min: number;
+  code: number;
+  precipitation: number;
+};
+
+type Weather = {
+  today: WeatherItem;
+  tomorrow: WeatherItem;
+};
+
 const memberColors = [
   "bg-blue-100 text-blue-800",
   "bg-pink-100 text-pink-800",
@@ -25,6 +37,8 @@ export default function Home() {
   const [newMember, setNewMember] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
+  const [weather, setWeather] = useState<Weather | null>(null);
+  const [viewDate, setViewDate] = useState(new Date());
 
   const [task, setTask] = useState({
     date: "",
@@ -32,6 +46,19 @@ export default function Home() {
     member: "",
     title: "",
   });
+
+  const toDateString = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  const today = toDateString(new Date());
+
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = toDateString(tomorrowDate);
 
   useEffect(() => {
     const savedMembers = localStorage.getItem("members");
@@ -44,7 +71,6 @@ export default function Home() {
         ...t,
         done: t.done ?? false,
       }));
-
       setTasks(parsedTasks);
     }
   }, []);
@@ -56,6 +82,71 @@ export default function Home() {
   useEffect(() => {
     localStorage.setItem("tasks", JSON.stringify(tasks));
   }, [tasks]);
+
+  useEffect(() => {
+    const fetchWeather = async () => {
+      try {
+        const res = await fetch(
+          "https://api.open-meteo.com/v1/forecast?latitude=35.708&longitude=139.752&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo"
+        );
+
+        const data = await res.json();
+
+        const todayIndex = data.daily.time.findIndex(
+          (d: string) => d === today
+        );
+
+        const tomorrowIndex = data.daily.time.findIndex(
+          (d: string) => d === tomorrow
+        );
+
+        if (todayIndex >= 0 && tomorrowIndex >= 0) {
+          setWeather({
+            today: {
+              max: data.daily.temperature_2m_max[todayIndex],
+              min: data.daily.temperature_2m_min[todayIndex],
+              code: data.daily.weather_code[todayIndex],
+              precipitation:
+                data.daily.precipitation_probability_max[todayIndex],
+            },
+            tomorrow: {
+              max: data.daily.temperature_2m_max[tomorrowIndex],
+              min: data.daily.temperature_2m_min[tomorrowIndex],
+              code: data.daily.weather_code[tomorrowIndex],
+              precipitation:
+                data.daily.precipitation_probability_max[tomorrowIndex],
+            },
+          });
+        }
+      } catch {
+        setWeather(null);
+      }
+    };
+
+    fetchWeather();
+  }, [today, tomorrow]);
+
+  const weatherLabel = (code: number) => {
+    if (code === 0) return "快晴";
+    if ([1, 2, 3].includes(code)) return "晴れ〜くもり";
+    if ([45, 48].includes(code)) return "霧";
+    if ([51, 53, 55, 56, 57].includes(code)) return "霧雨";
+    if ([61, 63, 65, 80, 81, 82].includes(code)) return "雨";
+    if ([71, 73, 75, 85, 86].includes(code)) return "雪";
+    if ([95, 96, 99].includes(code)) return "雷雨";
+    return "不明";
+  };
+
+  const weatherIcon = (code: number) => {
+    if (code === 0) return "☀️";
+    if ([1, 2, 3].includes(code)) return "🌤️";
+    if ([45, 48].includes(code)) return "🌫️";
+    if ([51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82].includes(code))
+      return "☔";
+    if ([71, 73, 75, 85, 86].includes(code)) return "❄️";
+    if ([95, 96, 99].includes(code)) return "⛈️";
+    return "🌡️";
+  };
 
   const getColor = (member: string) => {
     const index = members.indexOf(member);
@@ -71,7 +162,6 @@ export default function Home() {
       .filter(Boolean);
 
     const uniqueNames = names.filter((m) => !members.includes(m));
-
     setMembers([...members, ...uniqueNames]);
     setNewMember("");
   };
@@ -106,44 +196,20 @@ export default function Home() {
   };
 
   const toggleDone = (id: number) => {
-    setTasks(
-      tasks.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              done: !t.done,
-            }
-          : t
-      )
-    );
+    setTasks(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   };
-
-  const toDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
-  const today = toDateString(new Date());
-
-  const tomorrowDate = new Date();
-  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-  const tomorrow = toDateString(tomorrowDate);
 
   const sortTasks = (list: Task[]) =>
     [...list].sort((a, b) => a.time.localeCompare(b.time));
 
   const todayTasks = sortTasks(tasks.filter((t) => t.date === today));
   const tomorrowTasks = sortTasks(tasks.filter((t) => t.date === tomorrow));
-
   const selectedDateTasks = sortTasks(
     tasks.filter((t) => t.date === selectedDate)
   );
 
-  const currentDate = new Date();
-  const currentYear = currentDate.getFullYear();
-  const currentMonth = currentDate.getMonth();
+  const currentYear = viewDate.getFullYear();
+  const currentMonth = viewDate.getMonth();
 
   const firstDay = new Date(currentYear, currentMonth, 1);
   const lastDay = new Date(currentYear, currentMonth + 1, 0);
@@ -151,18 +217,19 @@ export default function Home() {
   const startDay = firstDay.getDay();
   const daysInMonth = lastDay.getDate();
 
-  const calendarCells = [];
+  const calendarCells: (number | null)[] = [];
 
-  for (let i = 0; i < startDay; i++) {
-    calendarCells.push(null);
-  }
+  for (let i = 0; i < startDay; i++) calendarCells.push(null);
+  for (let day = 1; day <= daysInMonth; day++) calendarCells.push(day);
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    calendarCells.push(day);
-  }
+  const moveMonth = (amount: number) => {
+    setViewDate(new Date(currentYear, currentMonth + amount, 1));
+    setSelectedDate("");
+  };
 
-  const hasTask = (date: string) => {
-    return tasks.some((t) => t.date === date);
+  const goToday = () => {
+    setViewDate(new Date());
+    setSelectedDate(today);
   };
 
   const getTasksByDate = (date: string) => {
@@ -176,7 +243,6 @@ export default function Home() {
       <div className="bg-white p-4 rounded-xl shadow">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold text-lg">{title}</h2>
-
           {list.length > 0 && (
             <span className="text-sm text-gray-500">
               {doneCount}/{list.length} 完了
@@ -235,6 +301,42 @@ export default function Home() {
       </div>
     );
   };
+
+  const WeatherCard = ({
+    title,
+    data,
+  }: {
+    title: string;
+    data: WeatherItem;
+  }) => (
+    <div>
+      <h3 className="font-bold mb-2">{title}</h3>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="bg-blue-50 rounded-xl p-3">
+          <div className="text-sm text-gray-500">天気</div>
+          <div className="text-lg font-bold">
+            {weatherIcon(data.code)} {weatherLabel(data.code)}
+          </div>
+        </div>
+
+        <div className="bg-red-50 rounded-xl p-3">
+          <div className="text-sm text-gray-500">最高気温</div>
+          <div className="text-lg font-bold">{data.max}℃</div>
+        </div>
+
+        <div className="bg-sky-50 rounded-xl p-3">
+          <div className="text-sm text-gray-500">最低気温</div>
+          <div className="text-lg font-bold">{data.min}℃</div>
+        </div>
+
+        <div className="bg-gray-50 rounded-xl p-3">
+          <div className="text-sm text-gray-500">降水確率</div>
+          <div className="text-lg font-bold">{data.precipitation}%</div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <main className="min-h-screen bg-gray-100 p-4 md:p-6">
@@ -329,9 +431,30 @@ export default function Home() {
         <TaskList title="明日のタスク" list={tomorrowTasks} />
 
         <div className="bg-white p-4 rounded-xl shadow">
-          <h2 className="font-bold text-lg mb-3">
-            {currentYear}年 {currentMonth + 1}月 カレンダー
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <button
+              onClick={() => moveMonth(-1)}
+              className="px-3 py-2 bg-gray-100 rounded-lg"
+            >
+              ← 前月
+            </button>
+
+            <div className="text-center">
+              <h2 className="font-bold text-lg">
+                {currentYear}年 {currentMonth + 1}月
+              </h2>
+              <button onClick={goToday} className="text-sm text-blue-600 mt-1">
+                今日へ戻る
+              </button>
+            </div>
+
+            <button
+              onClick={() => moveMonth(1)}
+              className="px-3 py-2 bg-gray-100 rounded-lg"
+            >
+              翌月 →
+            </button>
+          </div>
 
           <div className="grid grid-cols-7 gap-2 text-center text-sm mb-2 font-bold">
             <div className="text-red-500">日</div>
@@ -345,9 +468,7 @@ export default function Home() {
 
           <div className="grid grid-cols-7 gap-2">
             {calendarCells.map((day, index) => {
-              if (day === null) {
-                return <div key={index} />;
-              }
+              if (day === null) return <div key={index} />;
 
               const date = `${currentYear}-${String(currentMonth + 1).padStart(
                 2,
@@ -358,7 +479,7 @@ export default function Home() {
               const isSelected = date === selectedDate;
               const dayTasks = getTasksByDate(date);
               const doneCount = dayTasks.filter((t) => t.done).length;
-              const taskExists = hasTask(date);
+              const taskExists = dayTasks.length > 0;
 
               return (
                 <button
@@ -386,6 +507,19 @@ export default function Home() {
         {selectedDate && (
           <TaskList title={`${selectedDate} のタスク`} list={selectedDateTasks} />
         )}
+
+        <div className="bg-white p-4 rounded-xl shadow">
+          <h2 className="font-bold text-lg mb-4">文京区の天気</h2>
+
+          {weather ? (
+            <div className="space-y-5">
+              <WeatherCard title="今日" data={weather.today} />
+              <WeatherCard title="明日" data={weather.tomorrow} />
+            </div>
+          ) : (
+            <p className="text-gray-400">天気を取得中です</p>
+          )}
+        </div>
       </div>
     </main>
   );
