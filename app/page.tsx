@@ -32,6 +32,9 @@ const memberColors = [
   "bg-yellow-100 text-yellow-800",
 ];
 
+const cardClass =
+  "bg-white/95 backdrop-blur p-4 rounded-2xl shadow-xl border border-white/40";
+
 export default function Home() {
   const [members, setMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState("");
@@ -92,39 +95,27 @@ export default function Home() {
 
         const data = await res.json();
 
-        const todayIndex = data.daily.time.findIndex(
-          (d: string) => d === today
-        );
-
-        const tomorrowIndex = data.daily.time.findIndex(
-          (d: string) => d === tomorrow
-        );
-
-        if (todayIndex >= 0 && tomorrowIndex >= 0) {
-          setWeather({
-            today: {
-              max: data.daily.temperature_2m_max[todayIndex],
-              min: data.daily.temperature_2m_min[todayIndex],
-              code: data.daily.weather_code[todayIndex],
-              precipitation:
-                data.daily.precipitation_probability_max[todayIndex],
-            },
-            tomorrow: {
-              max: data.daily.temperature_2m_max[tomorrowIndex],
-              min: data.daily.temperature_2m_min[tomorrowIndex],
-              code: data.daily.weather_code[tomorrowIndex],
-              precipitation:
-                data.daily.precipitation_probability_max[tomorrowIndex],
-            },
-          });
-        }
+        setWeather({
+          today: {
+            max: data.daily.temperature_2m_max[0],
+            min: data.daily.temperature_2m_min[0],
+            code: data.daily.weather_code[0],
+            precipitation: data.daily.precipitation_probability_max[0],
+          },
+          tomorrow: {
+            max: data.daily.temperature_2m_max[1],
+            min: data.daily.temperature_2m_min[1],
+            code: data.daily.weather_code[1],
+            precipitation: data.daily.precipitation_probability_max[1],
+          },
+        });
       } catch {
         setWeather(null);
       }
     };
 
     fetchWeather();
-  }, [today, tomorrow]);
+  }, []);
 
   const weatherLabel = (code: number) => {
     if (code === 0) return "快晴";
@@ -240,25 +231,25 @@ export default function Home() {
     const doneCount = list.filter((t) => t.done).length;
 
     return (
-      <div className="bg-white p-4 rounded-xl shadow">
+      <div className={cardClass}>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-lg">{title}</h2>
+          <h2 className="font-bold text-lg text-slate-900">{title}</h2>
           {list.length > 0 && (
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-slate-700">
               {doneCount}/{list.length} 完了
             </span>
           )}
         </div>
 
         {list.length === 0 ? (
-          <p className="text-gray-400">タスクはありません</p>
+          <p className="text-slate-600">タスクはありません</p>
         ) : (
           <div className="space-y-2">
             {list.map((t) => (
               <div
                 key={t.id}
-                className={`flex items-center justify-between border rounded-lg p-3 ${
-                  t.done ? "bg-gray-50 opacity-70" : "bg-white"
+                className={`flex items-center justify-between border rounded-xl p-3 ${
+                  t.done ? "bg-slate-50" : "bg-white"
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -272,7 +263,7 @@ export default function Home() {
                   <div>
                     <div
                       className={`font-bold ${
-                        t.done ? "line-through text-gray-400" : ""
+                        t.done ? "line-through text-slate-500" : "text-slate-900"
                       }`}
                     >
                       {t.time}　{t.title}
@@ -290,7 +281,7 @@ export default function Home() {
 
                 <button
                   onClick={() => deleteTask(t.id)}
-                  className="text-red-500 text-sm"
+                  className="text-red-600 text-sm font-bold"
                 >
                   削除
                 </button>
@@ -310,45 +301,76 @@ export default function Home() {
     data: WeatherItem;
   }) => (
     <div>
-      <h3 className="font-bold mb-2">{title}</h3>
+      <h3 className="font-bold mb-2 text-slate-900">{title}</h3>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-blue-50 rounded-xl p-3">
-          <div className="text-sm text-gray-500">天気</div>
-          <div className="text-lg font-bold">
+          <div className="text-sm text-slate-700">天気</div>
+          <div className="text-lg font-bold text-slate-900">
             {weatherIcon(data.code)} {weatherLabel(data.code)}
           </div>
         </div>
 
         <div className="bg-red-50 rounded-xl p-3">
-          <div className="text-sm text-gray-500">最高気温</div>
-          <div className="text-lg font-bold">{data.max}℃</div>
+          <div className="text-sm text-slate-700">最高気温</div>
+          <div className="text-lg font-bold text-slate-900">{data.max}℃</div>
         </div>
 
         <div className="bg-sky-50 rounded-xl p-3">
-          <div className="text-sm text-gray-500">最低気温</div>
-          <div className="text-lg font-bold">{data.min}℃</div>
+          <div className="text-sm text-slate-700">最低気温</div>
+          <div className="text-lg font-bold text-slate-900">{data.min}℃</div>
         </div>
 
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="text-sm text-gray-500">降水確率</div>
-          <div className="text-lg font-bold">{data.precipitation}%</div>
+        <div className="bg-slate-50 rounded-xl p-3">
+          <div className="text-sm text-slate-700">降水確率</div>
+          <div className="text-lg font-bold text-slate-900">
+            {data.precipitation}%
+          </div>
         </div>
       </div>
     </div>
   );
 
   return (
-    <main className="min-h-screen bg-gray-100 p-4 md:p-6">
+    <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-4 md:p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <h1 className="text-3xl font-bold">家族タスク管理アプリ</h1>
+        <div className="text-white">
+          <p className="text-sm text-cyan-200">Family Schedule Board</p>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight">
+            家族タスク管理アプリ
+          </h1>
+          <p className="text-sm text-slate-300 mt-2">
+            今日やること、明日の予定、天気をひと目で確認
+          </p>
+        </div>
 
-        <div className="bg-white p-4 rounded-xl shadow">
-          <h2 className="font-bold mb-3">メンバー登録</h2>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 p-5 text-white shadow-xl">
+            <div className="text-sm opacity-90">今日のタスク</div>
+            <div className="text-3xl font-black mt-1">{todayTasks.length}件</div>
+            <div className="text-sm mt-2">
+              完了 {todayTasks.filter((t) => t.done).length}/{todayTasks.length}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 p-5 text-white shadow-xl">
+            <div className="text-sm opacity-90">明日のタスク</div>
+            <div className="text-3xl font-black mt-1">
+              {tomorrowTasks.length}件
+            </div>
+            <div className="text-sm mt-2">
+              完了 {tomorrowTasks.filter((t) => t.done).length}/
+              {tomorrowTasks.length}
+            </div>
+          </div>
+        </div>
+
+        <div className={cardClass}>
+          <h2 className="font-bold mb-3 text-slate-900">メンバー登録</h2>
 
           <div className="flex gap-2">
             <input
-              className="border p-2 rounded flex-1"
+              className="border p-2 rounded-xl flex-1 text-slate-900"
               value={newMember}
               onChange={(e) => setNewMember(e.target.value)}
               placeholder="例：父、母、息子、娘"
@@ -356,7 +378,7 @@ export default function Home() {
 
             <button
               onClick={addMember}
-              className="bg-blue-600 text-white px-4 rounded"
+              className="bg-gradient-to-r from-blue-600 to-cyan-500 text-white px-4 rounded-xl font-bold shadow"
             >
               追加
             </button>
@@ -380,26 +402,26 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl shadow">
-          <h2 className="font-bold mb-3">タスク登録</h2>
+        <div className={cardClass}>
+          <h2 className="font-bold mb-3 text-slate-900">タスク登録</h2>
 
           <div className="grid md:grid-cols-4 gap-2">
             <input
               type="date"
-              className="border p-2 rounded"
+              className="border p-2 rounded-xl text-slate-900"
               value={task.date}
               onChange={(e) => setTask({ ...task, date: e.target.value })}
             />
 
             <input
               type="time"
-              className="border p-2 rounded"
+              className="border p-2 rounded-xl text-slate-900"
               value={task.time}
               onChange={(e) => setTask({ ...task, time: e.target.value })}
             />
 
             <select
-              className="border p-2 rounded"
+              className="border p-2 rounded-xl text-slate-900"
               value={task.member}
               onChange={(e) => setTask({ ...task, member: e.target.value })}
             >
@@ -412,7 +434,7 @@ export default function Home() {
             </select>
 
             <input
-              className="border p-2 rounded"
+              className="border p-2 rounded-xl text-slate-900"
               value={task.title}
               placeholder="内容"
               onChange={(e) => setTask({ ...task, title: e.target.value })}
@@ -421,7 +443,7 @@ export default function Home() {
 
           <button
             onClick={addTask}
-            className="mt-3 bg-green-600 text-white px-4 py-2 rounded"
+            className="mt-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-white px-4 py-2 rounded-xl font-bold shadow"
           >
             タスク追加
           </button>
@@ -430,40 +452,40 @@ export default function Home() {
         <TaskList title="今日のタスク" list={todayTasks} />
         <TaskList title="明日のタスク" list={tomorrowTasks} />
 
-        <div className="bg-white p-4 rounded-xl shadow">
+        <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
             <button
               onClick={() => moveMonth(-1)}
-              className="px-3 py-2 bg-gray-100 rounded-lg"
+              className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-slate-800"
             >
               ← 前月
             </button>
 
             <div className="text-center">
-              <h2 className="font-bold text-lg">
+              <h2 className="font-black text-lg text-slate-900">
                 {currentYear}年 {currentMonth + 1}月
               </h2>
-              <button onClick={goToday} className="text-sm text-blue-600 mt-1">
+              <button onClick={goToday} className="text-sm text-blue-700 mt-1">
                 今日へ戻る
               </button>
             </div>
 
             <button
               onClick={() => moveMonth(1)}
-              className="px-3 py-2 bg-gray-100 rounded-lg"
+              className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-slate-800"
             >
               翌月 →
             </button>
           </div>
 
           <div className="grid grid-cols-7 gap-2 text-center text-sm mb-2 font-bold">
-            <div className="text-red-500">日</div>
+            <div className="text-red-600">日</div>
             <div>月</div>
             <div>火</div>
             <div>水</div>
             <div>木</div>
             <div>金</div>
-            <div className="text-blue-500">土</div>
+            <div className="text-blue-600">土</div>
           </div>
 
           <div className="grid grid-cols-7 gap-2">
@@ -479,22 +501,21 @@ export default function Home() {
               const isSelected = date === selectedDate;
               const dayTasks = getTasksByDate(date);
               const doneCount = dayTasks.filter((t) => t.done).length;
-              const taskExists = dayTasks.length > 0;
 
               return (
                 <button
                   key={date}
                   onClick={() => setSelectedDate(date)}
                   className={`
-                    min-h-16 rounded-lg border p-1 text-left
-                    ${isToday ? "border-blue-600 border-2" : ""}
+                    min-h-16 rounded-xl border p-1 text-left
+                    ${isToday ? "border-blue-600 border-2" : "border-slate-200"}
                     ${isSelected ? "bg-blue-50" : "bg-white"}
                   `}
                 >
-                  <div className="font-bold">{day}</div>
+                  <div className="font-bold text-slate-900">{day}</div>
 
-                  {taskExists && (
-                    <div className="mt-1 text-xs bg-green-100 text-green-700 rounded px-1">
+                  {dayTasks.length > 0 && (
+                    <div className="mt-1 text-xs bg-emerald-100 text-emerald-800 rounded px-1 font-bold">
                       {doneCount}/{dayTasks.length} 完了
                     </div>
                   )}
@@ -508,8 +529,8 @@ export default function Home() {
           <TaskList title={`${selectedDate} のタスク`} list={selectedDateTasks} />
         )}
 
-        <div className="bg-white p-4 rounded-xl shadow">
-          <h2 className="font-bold text-lg mb-4">文京区の天気</h2>
+        <div className={cardClass}>
+          <h2 className="font-bold text-lg mb-4 text-slate-900">文京区の天気</h2>
 
           {weather ? (
             <div className="space-y-5">
@@ -517,7 +538,7 @@ export default function Home() {
               <WeatherCard title="明日" data={weather.tomorrow} />
             </div>
           ) : (
-            <p className="text-gray-400">天気を取得中です</p>
+            <p className="text-slate-600">天気を取得中です</p>
           )}
         </div>
       </div>
