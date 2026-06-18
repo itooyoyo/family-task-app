@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
+import { supabase } from "./lib/supabase";
 type Task = {
   id: number;
   date: string;
@@ -36,6 +36,7 @@ const cardClass =
   "bg-white/95 backdrop-blur p-4 rounded-2xl shadow-xl border border-white/40";
 
 export default function Home() {
+
   const [members, setMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -63,20 +64,33 @@ export default function Home() {
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = toDateString(tomorrowDate);
 
-  useEffect(() => {
-    const savedMembers = localStorage.getItem("members");
-    const savedTasks = localStorage.getItem("tasks");
+useEffect(() => {
+  const loadMembers = async () => {
+    const { data, error } = await supabase
+      .from("members")
+      .select("*")
+      .order("id");
 
-    if (savedMembers) setMembers(JSON.parse(savedMembers));
-
-    if (savedTasks) {
-      const parsedTasks = JSON.parse(savedTasks).map((t: Task) => ({
-        ...t,
-        done: t.done ?? false,
-      }));
-      setTasks(parsedTasks);
+    if (!error && data) {
+      setMembers(data.map((m) => m.name));
     }
-  }, []);
+  };
+
+  const loadTasks = async () => {
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("*")
+      .order("date")
+      .order("time");
+
+    if (!error && data) {
+      setTasks(data);
+    }
+  };
+
+  loadMembers();
+  loadTasks();
+}, []);
 
   useEffect(() => {
     localStorage.setItem("members", JSON.stringify(members));
@@ -144,43 +158,72 @@ export default function Home() {
     return memberColors[index % memberColors.length];
   };
 
-  const addMember = () => {
-    if (!newMember.trim()) return;
+const addMember = async () => {
+  if (!newMember.trim()) return;
 
-    const names = newMember
-      .split(/[、,，\s]+/)
-      .map((m) => m.trim())
-      .filter(Boolean);
+  const names = newMember
+    .split(/[、,，\s]+/)
+    .map((m) => m.trim())
+    .filter(Boolean);
 
-    const uniqueNames = names.filter((m) => !members.includes(m));
-    setMembers([...members, ...uniqueNames]);
+  const uniqueNames = names.filter((m) => !members.includes(m));
+
+  if (uniqueNames.length === 0) {
     setNewMember("");
-  };
+    return;
+  }
+
+  const { error } = await supabase
+    .from("members")
+    .insert(uniqueNames.map((name) => ({ name })));
+
+  if (error) {
+    console.error("メンバー追加エラー", error);
+    alert("メンバー追加に失敗しました");
+    return;
+  }
+
+  setMembers([...members, ...uniqueNames]);
+  setNewMember("");
+};
 
   const deleteMember = (member: string) => {
     setMembers(members.filter((m) => m !== member));
     setTasks(tasks.filter((t) => t.member !== member));
   };
 
-  const addTask = () => {
-    if (!task.date || !task.time || !task.member || !task.title) return;
+ const addTask = async () => {
+  if (!task.date || !task.time || !task.member || !task.title) return;
 
-    setTasks([
-      ...tasks,
-      {
-        id: Date.now(),
-        ...task,
-        done: false,
-      },
-    ]);
-
-    setTask({
-      date: "",
-      time: "",
-      member: "",
-      title: "",
-    });
+  const newTask = {
+    date: task.date,
+    time: task.time,
+    member: task.member,
+    title: task.title,
+    done: false,
   };
+
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert(newTask)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("タスク追加エラー", error);
+    alert("タスク追加に失敗しました");
+    return;
+  }
+
+  setTasks([...tasks, data]);
+
+  setTask({
+    date: "",
+    time: "",
+    member: "",
+    title: "",
+  });
+};
 
   const deleteTask = (id: number) => {
     setTasks(tasks.filter((t) => t.id !== id));
@@ -204,12 +247,10 @@ export default function Home() {
 
   const firstDay = new Date(currentYear, currentMonth, 1);
   const lastDay = new Date(currentYear, currentMonth + 1, 0);
-
   const startDay = firstDay.getDay();
   const daysInMonth = lastDay.getDate();
 
   const calendarCells: (number | null)[] = [];
-
   for (let i = 0; i < startDay; i++) calendarCells.push(null);
   for (let day = 1; day <= daysInMonth; day++) calendarCells.push(day);
 
@@ -293,6 +334,24 @@ export default function Home() {
     );
   };
 
+  const WeatherMini = ({
+    label,
+    data,
+  }: {
+    label: string;
+    data: WeatherItem;
+  }) => (
+    <div className="rounded-2xl bg-white/15 p-4 text-white border border-white/20">
+      <div className="text-sm text-cyan-100">{label}</div>
+      <div className="text-2xl font-black mt-1">
+        {weatherIcon(data.code)} {data.max}℃
+      </div>
+      <div className="text-xs text-slate-200 mt-1">
+        {weatherLabel(data.code)} / 降水 {data.precipitation}%
+      </div>
+    </div>
+  );
+
   const WeatherCard = ({
     title,
     data,
@@ -363,6 +422,73 @@ export default function Home() {
               {tomorrowTasks.length}
             </div>
           </div>
+        </div>
+
+        {weather && (
+          <div className="grid md:grid-cols-2 gap-4">
+            <WeatherMini label="今日の天気" data={weather.today} />
+            <WeatherMini label="明日の天気" data={weather.tomorrow} />
+          </div>
+        )}
+
+        <div className="rounded-3xl bg-white/95 backdrop-blur p-5 shadow-2xl border border-white/40">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <p className="text-sm text-blue-700 font-bold">Today&apos;s Focus</p>
+              <h2 className="text-2xl font-black text-slate-900">
+                本日の重要タスク
+              </h2>
+            </div>
+
+            <div className="text-right">
+              <div className="text-3xl font-black text-blue-700">
+                {todayTasks.length}
+              </div>
+              <div className="text-xs text-slate-600">件</div>
+            </div>
+          </div>
+
+          {todayTasks.length === 0 ? (
+            <p className="text-slate-600">今日は登録されたタスクがありません</p>
+          ) : (
+            <div className="space-y-3">
+              {todayTasks.slice(0, 5).map((t) => (
+                <div
+                  key={t.id}
+                  className={`flex items-center justify-between rounded-2xl p-4 border ${
+                    t.done
+                      ? "bg-slate-50 border-slate-200"
+                      : "bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-100"
+                  }`}
+                >
+                  <div>
+                    <div
+                      className={`text-lg font-black ${
+                        t.done ? "line-through text-slate-500" : "text-slate-900"
+                      }`}
+                    >
+                      {t.time}　{t.title}
+                    </div>
+
+                    <span
+                      className={`inline-block mt-2 px-3 py-1 rounded-full text-sm font-bold ${getColor(
+                        t.member
+                      )}`}
+                    >
+                      {t.member}
+                    </span>
+                  </div>
+
+                  <input
+                    type="checkbox"
+                    checked={t.done}
+                    onChange={() => toggleDone(t.id)}
+                    className="h-6 w-6"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className={cardClass}>
