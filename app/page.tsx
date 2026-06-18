@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
+
 type Task = {
   id: number;
   date: string;
   time: string;
+  end_time?: string | null;
   member: string;
   title: string;
   done: boolean;
+  is_all_day?: boolean;
 };
 
 type WeatherItem = {
@@ -36,7 +39,6 @@ const cardClass =
   "bg-white/95 backdrop-blur p-4 rounded-2xl shadow-xl border border-white/40";
 
 export default function Home() {
-
   const [members, setMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -47,8 +49,10 @@ export default function Home() {
   const [task, setTask] = useState({
     date: "",
     time: "",
+    end_time: "",
     member: "",
     title: "",
+    is_all_day: false,
   });
 
   const toDateString = (date: Date) => {
@@ -59,46 +63,44 @@ export default function Home() {
   };
 
   const today = toDateString(new Date());
-
   const tomorrowDate = new Date();
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = toDateString(tomorrowDate);
 
-useEffect(() => {
-  const loadMembers = async () => {
-    const { data, error } = await supabase
-      .from("members")
-      .select("*")
-      .order("id");
-
-    if (!error && data) {
-      setMembers(data.map((m) => m.name));
-    }
-  };
-
-  const loadTasks = async () => {
-    const { data, error } = await supabase
-      .from("tasks")
-      .select("*")
-      .order("date")
-      .order("time");
-
-    if (!error && data) {
-      setTasks(data);
-    }
-  };
-
-  loadMembers();
-  loadTasks();
-}, []);
-
   useEffect(() => {
-    localStorage.setItem("members", JSON.stringify(members));
-  }, [members]);
+    const loadMembers = async () => {
+      const { data, error } = await supabase
+        .from("members")
+        .select("*")
+        .order("id");
 
-  useEffect(() => {
-    localStorage.setItem("tasks", JSON.stringify(tasks));
-  }, [tasks]);
+      if (!error && data) {
+        setMembers(data.map((m) => m.name));
+      }
+    };
+
+    const loadTasks = async () => {
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*")
+        .order("date")
+        .order("time");
+
+      if (!error && data) {
+        setTasks(
+          data.map((t) => ({
+            ...t,
+            done: t.done ?? false,
+            is_all_day: t.is_all_day ?? false,
+            end_time: t.end_time ?? "",
+          }))
+        );
+      }
+    };
+
+    loadMembers();
+    loadTasks();
+  }, []);
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -158,83 +160,108 @@ useEffect(() => {
     return memberColors[index % memberColors.length];
   };
 
-const addMember = async () => {
-  if (!newMember.trim()) return;
+  const displayTime = (t: Task) => {
+    if (t.is_all_day) return "終日";
+    if (t.time && t.end_time) return `${t.time}〜${t.end_time}`;
+    if (t.time) return t.time;
+    return "時間なし";
+  };
 
-  const names = newMember
-    .split(/[、,，\s]+/)
-    .map((m) => m.trim())
-    .filter(Boolean);
+  const addMember = async () => {
+    if (!newMember.trim()) return;
 
-  const uniqueNames = names.filter((m) => !members.includes(m));
+    const names = newMember
+      .split(/[、,，\s]+/)
+      .map((m) => m.trim())
+      .filter(Boolean);
 
-  if (uniqueNames.length === 0) {
+    const uniqueNames = names.filter((m) => !members.includes(m));
+
+    if (uniqueNames.length === 0) {
+      setNewMember("");
+      return;
+    }
+
+    const { error } = await supabase
+      .from("members")
+      .insert(uniqueNames.map((name) => ({ name })));
+
+    if (error) {
+      alert("メンバー追加に失敗しました");
+      return;
+    }
+
+    setMembers([...members, ...uniqueNames]);
     setNewMember("");
-    return;
-  }
+  };
 
-  const { error } = await supabase
-    .from("members")
-    .insert(uniqueNames.map((name) => ({ name })));
+  const deleteMember = async (member: string) => {
+    await supabase.from("members").delete().eq("name", member);
+    await supabase.from("tasks").delete().eq("member", member);
 
-  if (error) {
-    console.error("メンバー追加エラー", error);
-    alert("メンバー追加に失敗しました");
-    return;
-  }
-
-  setMembers([...members, ...uniqueNames]);
-  setNewMember("");
-};
-
-  const deleteMember = (member: string) => {
     setMembers(members.filter((m) => m !== member));
     setTasks(tasks.filter((t) => t.member !== member));
   };
 
- const addTask = async () => {
-  if (!task.date || !task.time || !task.member || !task.title) return;
+  const addTask = async () => {
+    if (!task.date || !task.member || !task.title) return;
 
-  const newTask = {
-    date: task.date,
-    time: task.time,
-    member: task.member,
-    title: task.title,
-    done: false,
+    const newTask = {
+      date: task.date,
+      time: task.is_all_day ? "" : task.time,
+      end_time: task.is_all_day ? "" : task.end_time,
+      member: task.member,
+      title: task.title,
+      done: false,
+      is_all_day: task.is_all_day,
+    };
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .insert(newTask)
+      .select()
+      .single();
+
+    if (error) {
+      console.error("タスク追加エラー", error);
+      alert("タスク追加に失敗しました");
+      return;
+    }
+
+    setTasks([...tasks, data]);
+
+    setTask({
+      date: "",
+      time: "",
+      end_time: "",
+      member: "",
+      title: "",
+      is_all_day: false,
+    });
   };
 
-  const { data, error } = await supabase
-    .from("tasks")
-    .insert(newTask)
-    .select()
-    .single();
-
-  if (error) {
-    console.error("タスク追加エラー", error);
-    alert("タスク追加に失敗しました");
-    return;
-  }
-
-  setTasks([...tasks, data]);
-
-  setTask({
-    date: "",
-    time: "",
-    member: "",
-    title: "",
-  });
-};
-
-  const deleteTask = (id: number) => {
+  const deleteTask = async (id: number) => {
+    await supabase.from("tasks").delete().eq("id", id);
     setTasks(tasks.filter((t) => t.id !== id));
   };
 
-  const toggleDone = (id: number) => {
-    setTasks(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  const toggleDone = async (id: number) => {
+    const target = tasks.find((t) => t.id === id);
+    if (!target) return;
+
+    const nextDone = !target.done;
+
+    await supabase.from("tasks").update({ done: nextDone }).eq("id", id);
+
+    setTasks(tasks.map((t) => (t.id === id ? { ...t, done: nextDone } : t)));
   };
 
   const sortTasks = (list: Task[]) =>
-    [...list].sort((a, b) => a.time.localeCompare(b.time));
+    [...list].sort((a, b) => {
+      if (a.is_all_day && !b.is_all_day) return -1;
+      if (!a.is_all_day && b.is_all_day) return 1;
+      return a.time.localeCompare(b.time);
+    });
 
   const todayTasks = sortTasks(tasks.filter((t) => t.date === today));
   const tomorrowTasks = sortTasks(tasks.filter((t) => t.date === tomorrow));
@@ -304,10 +331,12 @@ const addMember = async () => {
                   <div>
                     <div
                       className={`font-bold ${
-                        t.done ? "line-through text-slate-500" : "text-slate-900"
+                        t.done
+                          ? "line-through text-slate-500"
+                          : "text-slate-900"
                       }`}
                     >
-                      {t.time}　{t.title}
+                      {displayTime(t)}　{t.title}
                     </div>
 
                     <span
@@ -464,10 +493,12 @@ const addMember = async () => {
                   <div>
                     <div
                       className={`text-lg font-black ${
-                        t.done ? "line-through text-slate-500" : "text-slate-900"
+                        t.done
+                          ? "line-through text-slate-500"
+                          : "text-slate-900"
                       }`}
                     >
-                      {t.time}　{t.title}
+                      {displayTime(t)}　{t.title}
                     </div>
 
                     <span
@@ -531,7 +562,7 @@ const addMember = async () => {
         <div className={cardClass}>
           <h2 className="font-bold mb-3 text-slate-900">タスク登録</h2>
 
-          <div className="grid md:grid-cols-4 gap-2">
+          <div className="grid md:grid-cols-5 gap-2">
             <input
               type="date"
               className="border p-2 rounded-xl text-slate-900"
@@ -541,9 +572,18 @@ const addMember = async () => {
 
             <input
               type="time"
-              className="border p-2 rounded-xl text-slate-900"
+              disabled={task.is_all_day}
+              className="border p-2 rounded-xl text-slate-900 disabled:bg-slate-100"
               value={task.time}
               onChange={(e) => setTask({ ...task, time: e.target.value })}
+            />
+
+            <input
+              type="time"
+              disabled={task.is_all_day}
+              className="border p-2 rounded-xl text-slate-900 disabled:bg-slate-100"
+              value={task.end_time}
+              onChange={(e) => setTask({ ...task, end_time: e.target.value })}
             />
 
             <select
@@ -566,6 +606,22 @@ const addMember = async () => {
               onChange={(e) => setTask({ ...task, title: e.target.value })}
             />
           </div>
+
+          <label className="mt-3 flex items-center gap-2 text-slate-800 font-bold">
+            <input
+              type="checkbox"
+              checked={task.is_all_day}
+              onChange={(e) =>
+                setTask({
+                  ...task,
+                  is_all_day: e.target.checked,
+                  time: e.target.checked ? "" : task.time,
+                  end_time: e.target.checked ? "" : task.end_time,
+                })
+              }
+            />
+            時間なし・終日予定
+          </label>
 
           <button
             onClick={addTask}
@@ -667,6 +723,10 @@ const addMember = async () => {
             <p className="text-slate-600">天気を取得中です</p>
           )}
         </div>
+
+        <p className="text-center text-xs text-slate-400 pb-6">
+          Created by 伊藤直顕
+        </p>
       </div>
     </main>
   );
