@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 
 type Task = {
@@ -33,6 +33,28 @@ type Weather = {
   tomorrow: WeatherItem;
 };
 
+type TaskForm = {
+  date: string;
+  time: string;
+  end_time: string;
+  member: string;
+  title: string;
+  location: string;
+  memo: string;
+  is_all_day: boolean;
+};
+
+const emptyTaskForm: TaskForm = {
+  date: "",
+  time: "",
+  end_time: "",
+  member: "",
+  title: "",
+  location: "",
+  memo: "",
+  is_all_day: false,
+};
+
 const memberColors = [
   "bg-sky-100 text-sky-700 border-sky-200",
   "bg-rose-100 text-rose-700 border-rose-200",
@@ -51,6 +73,7 @@ type TaskListProps = {
   getMemberColor: (member: string) => string;
   displayTaskTime: (task: Task) => string;
   onToggle: (id: number) => void;
+  onEdit: (task: Task) => void;
   onDelete: (id: number) => void;
 };
 
@@ -60,6 +83,7 @@ function TaskList({
   getMemberColor,
   displayTaskTime,
   onToggle,
+  onEdit,
   onDelete,
 }: TaskListProps) {
   const doneCount = list.filter((task) => task.done).length;
@@ -119,13 +143,22 @@ function TaskList({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onDelete(task.id)}
-                  className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-                >
-                  削除
-                </button>
+                <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(task)}
+                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                  >
+                    編集
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(task.id)}
+                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    削除
+                  </button>
+                </div>
               </div>
 
               {(task.location || task.memo) && (
@@ -179,17 +212,9 @@ export default function Home() {
   const [selectedDate, setSelectedDate] = useState("");
   const [weather, setWeather] = useState<Weather | null>(null);
   const [viewDate, setViewDate] = useState(new Date());
-
-  const [task, setTask] = useState({
-    date: "",
-    time: "",
-    end_time: "",
-    member: "",
-    title: "",
-    location: "",
-    memo: "",
-    is_all_day: false,
-  });
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [task, setTask] = useState<TaskForm>({ ...emptyTaskForm });
+  const taskFormRef = useRef<HTMLDivElement>(null);
 
   const toDateString = (date: Date) => {
     const year = date.getFullYear();
@@ -345,6 +370,10 @@ export default function Home() {
 
     setMembers(members.filter((m) => m !== member));
     setTasks(tasks.filter((t) => t.member !== member));
+    if (editingTaskId !== null && task.member === member) {
+      setEditingTaskId(null);
+      setTask({ ...emptyTaskForm });
+    }
   };
 
   const addFamilyNote = async () => {
@@ -400,16 +429,84 @@ export default function Home() {
 
     setTasks([...tasks, data]);
 
+    setTask({ ...emptyTaskForm });
+  };
+
+  const startEditingTask = (target: Task) => {
+    setEditingTaskId(target.id);
     setTask({
-      date: "",
-      time: "",
-      end_time: "",
-      member: "",
-      title: "",
-      location: "",
-      memo: "",
-      is_all_day: false,
+      date: target.date,
+      time: target.time ?? "",
+      end_time: target.end_time ?? "",
+      member: target.member,
+      title: target.title,
+      location: target.location ?? "",
+      memo: target.memo ?? "",
+      is_all_day: target.is_all_day ?? false,
     });
+
+    requestAnimationFrame(() => {
+      taskFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  };
+
+  const cancelEditingTask = () => {
+    setEditingTaskId(null);
+    setTask({ ...emptyTaskForm });
+  };
+
+  const updateTask = async () => {
+    if (
+      editingTaskId === null ||
+      !task.date ||
+      !task.member ||
+      !task.title
+    ) {
+      return;
+    }
+
+    const updates = {
+      date: task.date,
+      time: task.is_all_day ? "" : task.time,
+      end_time: task.is_all_day ? "" : task.end_time,
+      member: task.member,
+      title: task.title,
+      location: task.location,
+      memo: task.memo,
+      is_all_day: task.is_all_day,
+    };
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .update(updates)
+      .eq("id", editingTaskId)
+      .select()
+      .single();
+
+    if (error) {
+      alert("予定の更新に失敗しました");
+      return;
+    }
+
+    setTasks(
+      tasks.map((savedTask) =>
+        savedTask.id === editingTaskId
+          ? {
+              ...savedTask,
+              ...data,
+              done: data.done ?? savedTask.done,
+              is_all_day: data.is_all_day ?? false,
+              end_time: data.end_time ?? "",
+              location: data.location ?? "",
+              memo: data.memo ?? "",
+            }
+          : savedTask
+      )
+    );
+    cancelEditingTask();
   };
 
   const deleteTask = async (id: number) => {
@@ -419,6 +516,7 @@ export default function Home() {
 
     await supabase.from("tasks").delete().eq("id", id);
     setTasks(tasks.filter((t) => t.id !== id));
+    if (editingTaskId === id) cancelEditingTask();
   };
 
   const toggleDone = async (id: number) => {
@@ -582,6 +680,7 @@ export default function Home() {
           getMemberColor={getColor}
           displayTaskTime={displayTime}
           onToggle={toggleDone}
+          onEdit={startEditingTask}
           onDelete={deleteTask}
         />
 
@@ -630,8 +729,20 @@ export default function Home() {
             </div>
           </div>
 
-          <div className={cardClass}>
-            <h2 className="font-semibold mb-3 text-stone-900">予定登録</h2>
+          <div ref={taskFormRef} className={`${cardClass} scroll-mt-4`}>
+            <div className="mb-3">
+              <p className="text-sm font-medium text-rose-500">
+                {editingTaskId === null ? "New Schedule" : "Editing Schedule"}
+              </p>
+              <h2 className="font-semibold text-stone-900">
+                {editingTaskId === null ? "予定登録" : "予定を編集中"}
+              </h2>
+              {editingTaskId !== null && (
+                <p className="mt-1 text-sm text-stone-500">
+                  内容を変更して「変更を保存」を押してください
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 gap-2">
               <input
@@ -715,12 +826,32 @@ export default function Home() {
               />
             </div>
 
-            <button
-              onClick={addTask}
-              className="mt-3 bg-rose-500 text-white px-4 py-2 rounded-2xl font-semibold w-full"
-            >
-              予定を追加
-            </button>
+            {editingTaskId === null ? (
+              <button
+                type="button"
+                onClick={addTask}
+                className="mt-3 min-h-12 w-full rounded-2xl bg-rose-500 px-4 py-2 font-semibold text-white"
+              >
+                予定を追加
+              </button>
+            ) : (
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={updateTask}
+                  className="min-h-12 w-full rounded-2xl bg-sky-600 px-4 py-2 font-semibold text-white"
+                >
+                  変更を保存
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelEditingTask}
+                  className="min-h-12 w-full rounded-2xl border border-stone-300 bg-white px-4 py-2 font-semibold text-stone-700"
+                >
+                  キャンセル
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -730,6 +861,7 @@ export default function Home() {
           getMemberColor={getColor}
           displayTaskTime={displayTime}
           onToggle={toggleDone}
+          onEdit={startEditingTask}
           onDelete={deleteTask}
         />
 
@@ -820,6 +952,7 @@ export default function Home() {
             getMemberColor={getColor}
             displayTaskTime={displayTime}
             onToggle={toggleDone}
+            onEdit={startEditingTask}
             onDelete={deleteTask}
           />
         )}
