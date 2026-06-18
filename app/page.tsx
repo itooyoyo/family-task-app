@@ -45,6 +45,131 @@ const memberColors = [
 const cardClass =
   "bg-white/90 backdrop-blur rounded-3xl p-5 shadow-sm border border-stone-200";
 
+type TaskListProps = {
+  title: string;
+  list: Task[];
+  getMemberColor: (member: string) => string;
+  displayTaskTime: (task: Task) => string;
+  onToggle: (id: number) => void;
+  onDelete: (id: number) => void;
+};
+
+function TaskList({
+  title,
+  list,
+  getMemberColor,
+  displayTaskTime,
+  onToggle,
+  onDelete,
+}: TaskListProps) {
+  const doneCount = list.filter((task) => task.done).length;
+
+  return (
+    <div className={cardClass}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-stone-900">{title}</h2>
+        {list.length > 0 && (
+          <span className="text-sm text-stone-500">
+            {doneCount}/{list.length} 完了
+          </span>
+        )}
+      </div>
+
+      {list.length === 0 ? (
+        <p className="text-stone-500">タスクはありません</p>
+      ) : (
+        <div className="space-y-2">
+          {list.map((task) => (
+            <div
+              key={task.id}
+              className={`rounded-2xl border p-3 ${
+                task.done
+                  ? "border-stone-200 bg-stone-50"
+                  : "border-stone-200 bg-white"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={task.done}
+                    onChange={() => onToggle(task.id)}
+                    aria-label={`${task.title}を完了にする`}
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+
+                  <div className="min-w-0">
+                    <div
+                      className={`break-words font-semibold ${
+                        task.done
+                          ? "text-stone-400 line-through"
+                          : "text-stone-900"
+                      }`}
+                    >
+                      {displayTaskTime(task)}　{task.title}
+                    </div>
+
+                    <span
+                      className={`mt-2 inline-block rounded-full border px-3 py-1 text-xs font-semibold ${getMemberColor(
+                        task.member
+                      )}`}
+                    >
+                      {task.member}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onDelete(task.id)}
+                  className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  削除
+                </button>
+              </div>
+
+              {(task.location || task.memo) && (
+                <div className="mt-3 ml-8 space-y-1 text-sm text-stone-600">
+                  {task.location && <div>📍 {task.location}</div>}
+                  {task.memo && (
+                    <div className="whitespace-pre-wrap">🎒 {task.memo}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WeatherMini({
+  label,
+  icon,
+  temperature,
+  weather,
+  precipitation,
+}: {
+  label: string;
+  icon: string;
+  temperature: number;
+  weather: string;
+  precipitation: number;
+}) {
+  return (
+    <div className="rounded-3xl border border-stone-200 bg-white/80 p-3 shadow-sm sm:p-4">
+      <div className="text-xs text-stone-500 sm:text-sm">{label}</div>
+      <div className="mt-1 text-xl font-semibold text-stone-900 sm:text-2xl">
+        {icon} {temperature}℃
+      </div>
+      <div className="mt-1 text-xs text-stone-500">
+        {weather} / 降水 {precipitation}%
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const [members, setMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState("");
@@ -79,43 +204,43 @@ export default function Home() {
   const tomorrow = toDateString(tomorrowDate);
 
   useEffect(() => {
+    const loadAll = async () => {
+      const { data: memberData } = await supabase
+        .from("members")
+        .select("*")
+        .order("id");
+
+      if (memberData) setMembers(memberData.map((member) => member.name));
+
+      const { data: taskData } = await supabase
+        .from("tasks")
+        .select("*")
+        .order("date")
+        .order("time");
+
+      if (taskData) {
+        setTasks(
+          taskData.map((savedTask) => ({
+            ...savedTask,
+            done: savedTask.done ?? false,
+            is_all_day: savedTask.is_all_day ?? false,
+            end_time: savedTask.end_time ?? "",
+            location: savedTask.location ?? "",
+            memo: savedTask.memo ?? "",
+          }))
+        );
+      }
+
+      const { data: noteData } = await supabase
+        .from("family_notes")
+        .select("*")
+        .order("id");
+
+      if (noteData) setFamilyNotes(noteData);
+    };
+
     loadAll();
   }, []);
-
-  const loadAll = async () => {
-    const { data: memberData } = await supabase
-      .from("members")
-      .select("*")
-      .order("id");
-
-    if (memberData) setMembers(memberData.map((m) => m.name));
-
-    const { data: taskData } = await supabase
-      .from("tasks")
-      .select("*")
-      .order("date")
-      .order("time");
-
-    if (taskData) {
-      setTasks(
-        taskData.map((t) => ({
-          ...t,
-          done: t.done ?? false,
-          is_all_day: t.is_all_day ?? false,
-          end_time: t.end_time ?? "",
-          location: t.location ?? "",
-          memo: t.memo ?? "",
-        }))
-      );
-    }
-
-    const { data: noteData } = await supabase
-      .from("family_notes")
-      .select("*")
-      .order("id");
-
-    if (noteData) setFamilyNotes(noteData);
-  };
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -210,6 +335,11 @@ export default function Home() {
   };
 
   const deleteMember = async (member: string) => {
+    const shouldDelete = window.confirm(
+      `${member}を削除しますか？\nこのメンバーに登録されている予定もすべて削除されます。`
+    );
+    if (!shouldDelete) return;
+
     await supabase.from("members").delete().eq("name", member);
     await supabase.from("tasks").delete().eq("member", member);
 
@@ -236,6 +366,8 @@ export default function Home() {
   };
 
   const deleteFamilyNote = async (id: number) => {
+    if (!window.confirm("この家族メモを削除しますか？")) return;
+
     await supabase.from("family_notes").delete().eq("id", id);
     setFamilyNotes(familyNotes.filter((n) => n.id !== id));
   };
@@ -281,6 +413,10 @@ export default function Home() {
   };
 
   const deleteTask = async (id: number) => {
+    const target = tasks.find((savedTask) => savedTask.id === id);
+    const taskName = target ? `「${target.title}」` : "この予定";
+    if (!window.confirm(`${taskName}を削除しますか？`)) return;
+
     await supabase.from("tasks").delete().eq("id", id);
     setTasks(tasks.filter((t) => t.id !== id));
   };
@@ -334,107 +470,9 @@ export default function Home() {
     return tasks.filter((t) => t.date === date);
   };
 
-  const TaskCard = ({ t }: { t: Task }) => (
-    <div
-      className={`rounded-2xl border p-3 ${
-        t.done ? "bg-stone-50 border-stone-200" : "bg-white border-stone-200"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={t.done}
-            onChange={() => toggleDone(t.id)}
-            className="mt-1 h-5 w-5"
-          />
-
-          <div>
-            <div
-              className={`font-semibold ${
-                t.done ? "line-through text-stone-400" : "text-stone-900"
-              }`}
-            >
-              {displayTime(t)}　{t.title}
-            </div>
-
-            <span
-              className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold border ${getColor(
-                t.member
-              )}`}
-            >
-              {t.member}
-            </span>
-          </div>
-        </div>
-
-        <button
-          onClick={() => deleteTask(t.id)}
-          className="text-rose-500 text-sm font-semibold"
-        >
-          削除
-        </button>
-      </div>
-
-      {(t.location || t.memo) && (
-        <div className="mt-3 ml-8 space-y-1 text-sm text-stone-600">
-          {t.location && <div>📍 {t.location}</div>}
-          {t.memo && (
-            <div className="whitespace-pre-wrap">🎒 {t.memo}</div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const TaskList = ({ title, list }: { title: string; list: Task[] }) => {
-    const doneCount = list.filter((t) => t.done).length;
-
-    return (
-      <div className={cardClass}>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-lg text-stone-900">{title}</h2>
-          {list.length > 0 && (
-            <span className="text-sm text-stone-500">
-              {doneCount}/{list.length} 完了
-            </span>
-          )}
-        </div>
-
-        {list.length === 0 ? (
-          <p className="text-stone-500">タスクはありません</p>
-        ) : (
-          <div className="space-y-2">
-            {list.map((t) => (
-              <TaskCard key={t.id} t={t} />
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const WeatherMini = ({
-    label,
-    data,
-  }: {
-    label: string;
-    data: WeatherItem;
-  }) => (
-    <div className="rounded-3xl bg-white/80 p-4 border border-stone-200 shadow-sm">
-      <div className="text-sm text-stone-500">{label}</div>
-      <div className="text-2xl font-semibold text-stone-900 mt-1">
-        {weatherIcon(data.code)} {data.max}℃
-      </div>
-      <div className="text-xs text-stone-500 mt-1">
-        {weatherLabel(data.code)} / 降水 {data.precipitation}%
-      </div>
-    </div>
-  );
-
   return (
-    <main className="min-h-screen bg-gradient-to-br from-stone-50 via-sky-50 to-rose-50 p-4 md:p-6">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <main className="min-h-screen bg-gradient-to-br from-stone-50 via-sky-50 to-rose-50 p-3 sm:p-4 md:p-6">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
         <header className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm text-sky-600 font-medium">
@@ -454,15 +492,15 @@ export default function Home() {
           </div>
         </header>
 
-        <div className="grid md:grid-cols-4 gap-4">
-          <div className="rounded-3xl bg-white/80 border border-stone-200 p-5 shadow-sm">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <div className="rounded-3xl border border-stone-200 bg-white/80 p-3 shadow-sm sm:p-5">
             <div className="text-sm text-stone-500">今日のタスク</div>
             <div className="text-3xl font-semibold text-sky-600 mt-1">
               {todayTasks.length}件
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white/80 border border-stone-200 p-5 shadow-sm">
+          <div className="rounded-3xl border border-stone-200 bg-white/80 p-3 shadow-sm sm:p-5">
             <div className="text-sm text-stone-500">明日のタスク</div>
             <div className="text-3xl font-semibold text-emerald-600 mt-1">
               {tomorrowTasks.length}件
@@ -471,8 +509,20 @@ export default function Home() {
 
           {weather && (
             <>
-              <WeatherMini label="今日の天気" data={weather.today} />
-              <WeatherMini label="明日の天気" data={weather.tomorrow} />
+              <WeatherMini
+                label="今日の天気"
+                icon={weatherIcon(weather.today.code)}
+                temperature={weather.today.max}
+                weather={weatherLabel(weather.today.code)}
+                precipitation={weather.today.precipitation}
+              />
+              <WeatherMini
+                label="明日の天気"
+                icon={weatherIcon(weather.tomorrow.code)}
+                temperature={weather.tomorrow.max}
+                weather={weatherLabel(weather.tomorrow.code)}
+                precipitation={weather.tomorrow.precipitation}
+              />
             </>
           )}
         </div>
@@ -487,16 +537,17 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex gap-2 mb-3">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row">
             <input
-              className="border border-stone-300 p-2 rounded-2xl flex-1 text-stone-900 bg-white"
+              className="min-h-11 flex-1 rounded-2xl border border-stone-300 bg-white p-2 text-stone-900"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="例：9月から登園時間変更、引っ越し準備など"
             />
             <button
+              type="button"
               onClick={addFamilyNote}
-              className="bg-stone-900 text-white px-4 rounded-2xl font-semibold"
+              className="min-h-11 w-full rounded-2xl bg-stone-900 px-4 font-semibold text-white sm:w-auto"
             >
               追加
             </button>
@@ -509,12 +560,13 @@ export default function Home() {
               {familyNotes.map((note) => (
                 <div
                   key={note.id}
-                  className="flex items-center justify-between bg-rose-50 border border-rose-100 rounded-2xl p-3 text-stone-800"
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-stone-800"
                 >
-                  <span>{note.content}</span>
+                  <span className="min-w-0 break-words">{note.content}</span>
                   <button
+                    type="button"
                     onClick={() => deleteFamilyNote(note.id)}
-                    className="text-rose-500 text-sm font-semibold"
+                    className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-100"
                   >
                     削除
                   </button>
@@ -524,7 +576,14 @@ export default function Home() {
           )}
         </div>
 
-        <TaskList title="今日の予定" list={todayTasks} />
+        <TaskList
+          title="今日の予定"
+          list={todayTasks}
+          getMemberColor={getColor}
+          displayTaskTime={displayTime}
+          onToggle={toggleDone}
+          onDelete={deleteTask}
+        />
 
         <div className="grid md:grid-cols-2 gap-4">
           <div className={cardClass}>
@@ -532,17 +591,18 @@ export default function Home() {
               メンバー登録
             </h2>
 
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
-                className="border border-stone-300 p-2 rounded-2xl flex-1 text-stone-900 bg-white"
+                className="min-h-11 flex-1 rounded-2xl border border-stone-300 bg-white p-2 text-stone-900"
                 value={newMember}
                 onChange={(e) => setNewMember(e.target.value)}
                 placeholder="例：父、母、息子、娘"
               />
 
               <button
+                type="button"
                 onClick={addMember}
-                className="bg-stone-900 text-white px-4 rounded-2xl font-semibold"
+                className="min-h-11 w-full rounded-2xl bg-stone-900 px-4 font-semibold text-white sm:w-auto"
               >
                 追加
               </button>
@@ -558,8 +618,10 @@ export default function Home() {
                 >
                   {m}
                   <button
+                    type="button"
                     onClick={() => deleteMember(m)}
-                    className="ml-2 font-bold"
+                    aria-label={`${m}を削除`}
+                    className="-my-2 ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full font-bold hover:bg-black/5"
                   >
                     ×
                   </button>
@@ -662,7 +724,14 @@ export default function Home() {
           </div>
         </div>
 
-        <TaskList title="明日の予定" list={tomorrowTasks} />
+        <TaskList
+          title="明日の予定"
+          list={tomorrowTasks}
+          getMemberColor={getColor}
+          displayTaskTime={displayTime}
+          onToggle={toggleDone}
+          onDelete={deleteTask}
+        />
 
         <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
@@ -690,7 +759,7 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-sm mb-2 font-semibold">
+          <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs font-semibold sm:gap-2 sm:text-sm">
             <div className="text-rose-500">日</div>
             <div>月</div>
             <div>火</div>
@@ -700,7 +769,7 @@ export default function Home() {
             <div className="text-sky-500">土</div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
             {calendarCells.map((day, index) => {
               if (day === null) return <div key={index} />;
 
@@ -718,14 +787,14 @@ export default function Home() {
                 <button
                   key={date}
                   onClick={() => setSelectedDate(date)}
-                  className={`min-h-20 rounded-2xl border p-2 text-left bg-white ${
+                  className={`min-h-14 rounded-xl border bg-white p-1 text-left sm:min-h-20 sm:rounded-2xl sm:p-2 ${
                     isToday ? "border-sky-500 border-2" : "border-stone-200"
                   } ${isSelected ? "bg-sky-50" : ""}`}
                 >
                   <div className="font-semibold text-stone-900">{day}</div>
 
                   {dayTasks.length > 0 && (
-                    <div className="mt-1 text-xs bg-rose-100 text-rose-700 rounded-full px-2 py-0.5 font-semibold">
+                    <div className="mt-1 rounded-full bg-rose-100 px-1 py-0.5 text-center text-[10px] font-semibold text-rose-700 sm:px-2 sm:text-xs">
                       {doneCount}/{dayTasks.length}
                     </div>
                   )}
@@ -733,7 +802,7 @@ export default function Home() {
                   {dayTasks.slice(0, 1).map((t) => (
                     <div
                       key={t.id}
-                      className="mt-1 truncate text-xs text-stone-600"
+                      className="mt-1 hidden truncate text-xs text-stone-600 sm:block"
                     >
                       {t.title}
                     </div>
@@ -745,7 +814,14 @@ export default function Home() {
         </div>
 
         {selectedDate && (
-          <TaskList title={`${selectedDate} の予定`} list={selectedDateTasks} />
+          <TaskList
+            title={`${selectedDate} の予定`}
+            list={selectedDateTasks}
+            getMemberColor={getColor}
+            displayTaskTime={displayTime}
+            onToggle={toggleDone}
+            onDelete={deleteTask}
+          />
         )}
 
         <p className="text-center text-xs text-stone-400 pb-6">
