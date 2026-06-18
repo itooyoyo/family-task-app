@@ -10,8 +10,15 @@ type Task = {
   end_time?: string | null;
   member: string;
   title: string;
+  location?: string | null;
+  memo?: string | null;
   done: boolean;
   is_all_day?: boolean;
+};
+
+type FamilyNote = {
+  id: number;
+  content: string;
 };
 
 type WeatherItem = {
@@ -42,6 +49,8 @@ export default function Home() {
   const [members, setMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [familyNotes, setFamilyNotes] = useState<FamilyNote[]>([]);
+  const [newNote, setNewNote] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [weather, setWeather] = useState<Weather | null>(null);
   const [viewDate, setViewDate] = useState(new Date());
@@ -52,6 +61,8 @@ export default function Home() {
     end_time: "",
     member: "",
     title: "",
+    location: "",
+    memo: "",
     is_all_day: false,
   });
 
@@ -68,33 +79,43 @@ export default function Home() {
   const tomorrow = toDateString(tomorrowDate);
 
   useEffect(() => {
-    const loadMembers = async () => {
-      const { data } = await supabase.from("members").select("*").order("id");
-      if (data) setMembers(data.map((m) => m.name));
-    };
-
-    const loadTasks = async () => {
-      const { data } = await supabase
-        .from("tasks")
-        .select("*")
-        .order("date")
-        .order("time");
-
-      if (data) {
-        setTasks(
-          data.map((t) => ({
-            ...t,
-            done: t.done ?? false,
-            is_all_day: t.is_all_day ?? false,
-            end_time: t.end_time ?? "",
-          }))
-        );
-      }
-    };
-
-    loadMembers();
-    loadTasks();
+    loadAll();
   }, []);
+
+  const loadAll = async () => {
+    const { data: memberData } = await supabase
+      .from("members")
+      .select("*")
+      .order("id");
+
+    if (memberData) setMembers(memberData.map((m) => m.name));
+
+    const { data: taskData } = await supabase
+      .from("tasks")
+      .select("*")
+      .order("date")
+      .order("time");
+
+    if (taskData) {
+      setTasks(
+        taskData.map((t) => ({
+          ...t,
+          done: t.done ?? false,
+          is_all_day: t.is_all_day ?? false,
+          end_time: t.end_time ?? "",
+          location: t.location ?? "",
+          memo: t.memo ?? "",
+        }))
+      );
+    }
+
+    const { data: noteData } = await supabase
+      .from("family_notes")
+      .select("*")
+      .order("id");
+
+    if (noteData) setFamilyNotes(noteData);
+  };
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -196,6 +217,29 @@ export default function Home() {
     setTasks(tasks.filter((t) => t.member !== member));
   };
 
+  const addFamilyNote = async () => {
+    if (!newNote.trim()) return;
+
+    const { data, error } = await supabase
+      .from("family_notes")
+      .insert({ content: newNote.trim() })
+      .select()
+      .single();
+
+    if (error) {
+      alert("家族メモ追加に失敗しました");
+      return;
+    }
+
+    setFamilyNotes([...familyNotes, data]);
+    setNewNote("");
+  };
+
+  const deleteFamilyNote = async (id: number) => {
+    await supabase.from("family_notes").delete().eq("id", id);
+    setFamilyNotes(familyNotes.filter((n) => n.id !== id));
+  };
+
   const addTask = async () => {
     if (!task.date || !task.member || !task.title) return;
 
@@ -205,6 +249,8 @@ export default function Home() {
       end_time: task.is_all_day ? "" : task.end_time,
       member: task.member,
       title: task.title,
+      location: task.location,
+      memo: task.memo,
       done: false,
       is_all_day: task.is_all_day,
     };
@@ -228,6 +274,8 @@ export default function Home() {
       end_time: "",
       member: "",
       title: "",
+      location: "",
+      memo: "",
       is_all_day: false,
     });
   };
@@ -288,43 +336,54 @@ export default function Home() {
 
   const TaskCard = ({ t }: { t: Task }) => (
     <div
-      className={`flex items-center justify-between rounded-2xl border p-3 ${
+      className={`rounded-2xl border p-3 ${
         t.done ? "bg-stone-50 border-stone-200" : "bg-white border-stone-200"
       }`}
     >
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={t.done}
-          onChange={() => toggleDone(t.id)}
-          className="mt-1 h-5 w-5"
-        />
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={t.done}
+            onChange={() => toggleDone(t.id)}
+            className="mt-1 h-5 w-5"
+          />
 
-        <div>
-          <div
-            className={`font-semibold ${
-              t.done ? "line-through text-stone-400" : "text-stone-900"
-            }`}
-          >
-            {displayTime(t)}　{t.title}
+          <div>
+            <div
+              className={`font-semibold ${
+                t.done ? "line-through text-stone-400" : "text-stone-900"
+              }`}
+            >
+              {displayTime(t)}　{t.title}
+            </div>
+
+            <span
+              className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold border ${getColor(
+                t.member
+              )}`}
+            >
+              {t.member}
+            </span>
           </div>
-
-          <span
-            className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold border ${getColor(
-              t.member
-            )}`}
-          >
-            {t.member}
-          </span>
         </div>
+
+        <button
+          onClick={() => deleteTask(t.id)}
+          className="text-rose-500 text-sm font-semibold"
+        >
+          削除
+        </button>
       </div>
 
-      <button
-        onClick={() => deleteTask(t.id)}
-        className="text-rose-500 text-sm font-semibold"
-      >
-        削除
-      </button>
+      {(t.location || t.memo) && (
+        <div className="mt-3 ml-8 space-y-1 text-sm text-stone-600">
+          {t.location && <div>📍 {t.location}</div>}
+          {t.memo && (
+            <div className="whitespace-pre-wrap">🎒 {t.memo}</div>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -385,7 +444,7 @@ export default function Home() {
               家族タスク管理アプリ
             </h1>
             <p className="text-sm text-stone-500 mt-2">
-              今日の予定、明日の予定、天気をやさしく共有
+              今日の予定、持ち物、家族メモをやさしく共有
             </p>
           </div>
 
@@ -401,19 +460,12 @@ export default function Home() {
             <div className="text-3xl font-semibold text-sky-600 mt-1">
               {todayTasks.length}件
             </div>
-            <div className="text-sm text-stone-500 mt-1">
-              完了 {todayTasks.filter((t) => t.done).length}/{todayTasks.length}
-            </div>
           </div>
 
           <div className="rounded-3xl bg-white/80 border border-stone-200 p-5 shadow-sm">
             <div className="text-sm text-stone-500">明日のタスク</div>
             <div className="text-3xl font-semibold text-emerald-600 mt-1">
               {tomorrowTasks.length}件
-            </div>
-            <div className="text-sm text-stone-500 mt-1">
-              完了 {tomorrowTasks.filter((t) => t.done).length}/
-              {tomorrowTasks.length}
             </div>
           </div>
 
@@ -426,31 +478,53 @@ export default function Home() {
         </div>
 
         <div className={cardClass}>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-3">
             <div>
-              <p className="text-sm text-rose-500 font-medium">
-                Today&apos;s Focus
-              </p>
+              <p className="text-sm text-rose-500 font-medium">Family Notes</p>
               <h2 className="text-2xl font-semibold text-stone-900">
-                今日の予定
+                📌 家族メモ
               </h2>
-            </div>
-            <div className="text-3xl font-semibold text-rose-500">
-              {todayTasks.length}
-              <span className="text-sm text-stone-500 ml-1">件</span>
             </div>
           </div>
 
-          {todayTasks.length === 0 ? (
-            <p className="text-stone-500">今日は登録された予定がありません</p>
+          <div className="flex gap-2 mb-3">
+            <input
+              className="border border-stone-300 p-2 rounded-2xl flex-1 text-stone-900 bg-white"
+              value={newNote}
+              onChange={(e) => setNewNote(e.target.value)}
+              placeholder="例：9月から登園時間変更、引っ越し準備など"
+            />
+            <button
+              onClick={addFamilyNote}
+              className="bg-stone-900 text-white px-4 rounded-2xl font-semibold"
+            >
+              追加
+            </button>
+          </div>
+
+          {familyNotes.length === 0 ? (
+            <p className="text-stone-500">家族メモはありません</p>
           ) : (
-            <div className="space-y-3">
-              {todayTasks.map((t) => (
-                <TaskCard key={t.id} t={t} />
+            <div className="space-y-2">
+              {familyNotes.map((note) => (
+                <div
+                  key={note.id}
+                  className="flex items-center justify-between bg-rose-50 border border-rose-100 rounded-2xl p-3 text-stone-800"
+                >
+                  <span>{note.content}</span>
+                  <button
+                    onClick={() => deleteFamilyNote(note.id)}
+                    className="text-rose-500 text-sm font-semibold"
+                  >
+                    削除
+                  </button>
+                </div>
               ))}
             </div>
           )}
         </div>
+
+        <TaskList title="今日の予定" list={todayTasks} />
 
         <div className="grid md:grid-cols-2 gap-4">
           <div className={cardClass}>
@@ -495,7 +569,7 @@ export default function Home() {
           </div>
 
           <div className={cardClass}>
-            <h2 className="font-semibold mb-3 text-stone-900">タスク登録</h2>
+            <h2 className="font-semibold mb-3 text-stone-900">予定登録</h2>
 
             <div className="grid grid-cols-1 gap-2">
               <input
@@ -557,8 +631,25 @@ export default function Home() {
               <input
                 className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
                 value={task.title}
-                placeholder="内容"
+                placeholder="予定名：体操教室、幼稚園、講演会など"
                 onChange={(e) => setTask({ ...task, title: e.target.value })}
+              />
+
+              <input
+                className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
+                value={task.location}
+                placeholder="場所：幼稚園、体育館、病院など"
+                onChange={(e) =>
+                  setTask({ ...task, location: e.target.value })
+                }
+              />
+
+              <textarea
+                className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
+                value={task.memo}
+                placeholder="持ち物メモ：水筒、タオル、体操服など"
+                rows={3}
+                onChange={(e) => setTask({ ...task, memo: e.target.value })}
               />
             </div>
 
@@ -566,12 +657,12 @@ export default function Home() {
               onClick={addTask}
               className="mt-3 bg-rose-500 text-white px-4 py-2 rounded-2xl font-semibold w-full"
             >
-              タスクを追加
+              予定を追加
             </button>
           </div>
         </div>
 
-        <TaskList title="明日のタスク" list={tomorrowTasks} />
+        <TaskList title="明日の予定" list={tomorrowTasks} />
 
         <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
@@ -627,7 +718,7 @@ export default function Home() {
                 <button
                   key={date}
                   onClick={() => setSelectedDate(date)}
-                  className={`min-h-16 rounded-2xl border p-2 text-left bg-white ${
+                  className={`min-h-20 rounded-2xl border p-2 text-left bg-white ${
                     isToday ? "border-sky-500 border-2" : "border-stone-200"
                   } ${isSelected ? "bg-sky-50" : ""}`}
                 >
@@ -638,6 +729,15 @@ export default function Home() {
                       {doneCount}/{dayTasks.length}
                     </div>
                   )}
+
+                  {dayTasks.slice(0, 1).map((t) => (
+                    <div
+                      key={t.id}
+                      className="mt-1 truncate text-xs text-stone-600"
+                    >
+                      {t.title}
+                    </div>
+                  ))}
                 </button>
               );
             })}
@@ -645,7 +745,7 @@ export default function Home() {
         </div>
 
         {selectedDate && (
-          <TaskList title={`${selectedDate} のタスク`} list={selectedDateTasks} />
+          <TaskList title={`${selectedDate} の予定`} list={selectedDateTasks} />
         )}
 
         <p className="text-center text-xs text-stone-400 pb-6">
