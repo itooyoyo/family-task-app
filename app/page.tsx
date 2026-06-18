@@ -55,13 +55,62 @@ const emptyTaskForm: TaskForm = {
   is_all_day: false,
 };
 
-const memberColors = [
-  "bg-sky-100 text-sky-700 border-sky-200",
-  "bg-rose-100 text-rose-700 border-rose-200",
-  "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "bg-amber-100 text-amber-700 border-amber-200",
-  "bg-violet-100 text-violet-700 border-violet-200",
-  "bg-stone-100 text-stone-700 border-stone-200",
+type MemberTheme = {
+  badge: string;
+  card: string;
+  dot: string;
+  calendarText: string;
+};
+
+const memberThemes: MemberTheme[] = [
+  {
+    badge: "border-sky-200 bg-sky-100 text-sky-800",
+    card: "border-sky-200 bg-sky-50/70",
+    dot: "bg-sky-500",
+    calendarText: "text-sky-800",
+  },
+  {
+    badge: "border-rose-200 bg-rose-100 text-rose-800",
+    card: "border-rose-200 bg-rose-50/70",
+    dot: "bg-rose-500",
+    calendarText: "text-rose-800",
+  },
+  {
+    badge: "border-emerald-200 bg-emerald-100 text-emerald-800",
+    card: "border-emerald-200 bg-emerald-50/70",
+    dot: "bg-emerald-500",
+    calendarText: "text-emerald-800",
+  },
+  {
+    badge: "border-amber-200 bg-amber-100 text-amber-800",
+    card: "border-amber-200 bg-amber-50/70",
+    dot: "bg-amber-500",
+    calendarText: "text-amber-800",
+  },
+  {
+    badge: "border-violet-200 bg-violet-100 text-violet-800",
+    card: "border-violet-200 bg-violet-50/70",
+    dot: "bg-violet-500",
+    calendarText: "text-violet-800",
+  },
+  {
+    badge: "border-teal-200 bg-teal-100 text-teal-800",
+    card: "border-teal-200 bg-teal-50/70",
+    dot: "bg-teal-500",
+    calendarText: "text-teal-800",
+  },
+  {
+    badge: "border-orange-200 bg-orange-100 text-orange-800",
+    card: "border-orange-200 bg-orange-50/70",
+    dot: "bg-orange-500",
+    calendarText: "text-orange-800",
+  },
+  {
+    badge: "border-indigo-200 bg-indigo-100 text-indigo-800",
+    card: "border-indigo-200 bg-indigo-50/70",
+    dot: "bg-indigo-500",
+    calendarText: "text-indigo-800",
+  },
 ];
 
 const cardClass =
@@ -70,7 +119,7 @@ const cardClass =
 type TaskListProps = {
   title: string;
   list: Task[];
-  getMemberColor: (member: string) => string;
+  getMemberTheme: (member: string) => MemberTheme;
   displayTaskTime: (task: Task) => string;
   onToggle: (id: number) => void;
   onEdit: (task: Task) => void;
@@ -80,7 +129,7 @@ type TaskListProps = {
 function TaskList({
   title,
   list,
-  getMemberColor,
+  getMemberTheme,
   displayTaskTime,
   onToggle,
   onEdit,
@@ -103,74 +152,74 @@ function TaskList({
         <p className="text-stone-500">タスクはありません</p>
       ) : (
         <div className="space-y-2">
-          {list.map((task) => (
-            <div
-              key={task.id}
-              className={`rounded-2xl border p-3 ${
-                task.done
-                  ? "border-stone-200 bg-stone-50"
-                  : "border-stone-200 bg-white"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2 sm:gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={task.done}
-                    onChange={() => onToggle(task.id)}
-                    aria-label={`${task.title}を完了にする`}
-                    className="mt-1 h-5 w-5 shrink-0"
-                  />
+          {list.map((task) => {
+            const memberTheme = getMemberTheme(task.member);
 
-                  <div className="min-w-0">
-                    <div
-                      className={`break-words font-semibold ${
-                        task.done
-                          ? "text-stone-400 line-through"
-                          : "text-stone-900"
-                      }`}
-                    >
-                      {displayTaskTime(task)}　{task.title}
+            return (
+              <div
+                key={task.id}
+                className={`rounded-2xl border p-3 ${memberTheme.card} ${
+                  task.done ? "opacity-65" : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2 sm:gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      onChange={() => onToggle(task.id)}
+                      aria-label={`${task.title}を完了にする`}
+                      className="mt-1 h-5 w-5 shrink-0"
+                    />
+
+                    <div className="min-w-0">
+                      <div
+                        className={`break-words font-semibold ${
+                          task.done
+                            ? "text-stone-400 line-through"
+                            : "text-stone-900"
+                        }`}
+                      >
+                        {displayTaskTime(task)}　{task.title}
+                      </div>
+
+                      <span
+                        className={`mt-2 inline-block rounded-full border px-3 py-1 text-xs font-semibold ${memberTheme.badge}`}
+                      >
+                        {task.member}
+                      </span>
                     </div>
+                  </div>
 
-                    <span
-                      className={`mt-2 inline-block rounded-full border px-3 py-1 text-xs font-semibold ${getMemberColor(
-                        task.member
-                      )}`}
+                  <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(task)}
+                      className="min-h-11 rounded-xl px-3 text-sm font-semibold text-sky-700 hover:bg-sky-50"
                     >
-                      {task.member}
-                    </span>
+                      編集
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(task.id)}
+                      className="min-h-11 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      削除
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => onEdit(task)}
-                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-sky-700 hover:bg-sky-50"
-                  >
-                    編集
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(task.id)}
-                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-                  >
-                    削除
-                  </button>
-                </div>
+                {(task.location || task.memo) && (
+                  <div className="mt-3 ml-8 space-y-1 text-sm text-stone-600">
+                    {task.location && <div>📍 {task.location}</div>}
+                    {task.memo && (
+                      <div className="whitespace-pre-wrap">🎒 {task.memo}</div>
+                    )}
+                  </div>
+                )}
               </div>
-
-              {(task.location || task.memo) && (
-                <div className="mt-3 ml-8 space-y-1 text-sm text-stone-600">
-                  {task.location && <div>📍 {task.location}</div>}
-                  {task.memo && (
-                    <div className="whitespace-pre-wrap">🎒 {task.memo}</div>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -319,9 +368,22 @@ export default function Home() {
     return "🌡️";
   };
 
-  const getColor = (member: string) => {
-    const index = members.indexOf(member);
-    return memberColors[index % memberColors.length];
+  const getMemberTheme = (member: string) => {
+    if (/(お父|父|パパ|dad)/i.test(member)) return memberThemes[0];
+    if (/(お母|母|ママ|mom)/i.test(member)) return memberThemes[1];
+    if (/(息子|長男|次男|三男|男の子)/.test(member)) return memberThemes[2];
+    if (/(娘|長女|次女|三女|女の子)/.test(member)) return memberThemes[3];
+
+    const memberIndex = members.indexOf(member);
+    if (memberIndex >= 0) {
+      return memberThemes[memberIndex % memberThemes.length];
+    }
+
+    const nameHash = Array.from(member).reduce(
+      (total, character) => total + character.charCodeAt(0),
+      0
+    );
+    return memberThemes[nameHash % memberThemes.length];
   };
 
   const displayTime = (t: Task) => {
@@ -677,7 +739,7 @@ export default function Home() {
         <TaskList
           title="今日の予定"
           list={todayTasks}
-          getMemberColor={getColor}
+          getMemberTheme={getMemberTheme}
           displayTaskTime={displayTime}
           onToggle={toggleDone}
           onEdit={startEditingTask}
@@ -711,9 +773,9 @@ export default function Home() {
               {members.map((m) => (
                 <span
                   key={m}
-                  className={`px-3 py-1 rounded-full text-sm font-semibold border ${getColor(
-                    m
-                  )}`}
+                  className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                    getMemberTheme(m).badge
+                  }`}
                 >
                   {m}
                   <button
@@ -858,7 +920,7 @@ export default function Home() {
         <TaskList
           title="明日の予定"
           list={tomorrowTasks}
-          getMemberColor={getColor}
+          getMemberTheme={getMemberTheme}
           displayTaskTime={displayTime}
           onToggle={toggleDone}
           onEdit={startEditingTask}
@@ -914,6 +976,13 @@ export default function Home() {
               const isSelected = date === selectedDate;
               const dayTasks = getTasksByDate(date);
               const doneCount = dayTasks.filter((t) => t.done).length;
+              const dayMembers = Array.from(
+                new Set(dayTasks.map((taskItem) => taskItem.member))
+              );
+              const firstTask = dayTasks[0];
+              const firstTaskTheme = firstTask
+                ? getMemberTheme(firstTask.member)
+                : null;
 
               return (
                 <button
@@ -926,19 +995,34 @@ export default function Home() {
                   <div className="font-semibold text-stone-900">{day}</div>
 
                   {dayTasks.length > 0 && (
-                    <div className="mt-1 rounded-full bg-rose-100 px-1 py-0.5 text-center text-[10px] font-semibold text-rose-700 sm:px-2 sm:text-xs">
-                      {doneCount}/{dayTasks.length}
-                    </div>
+                    <>
+                      <div className="mt-1 flex items-center gap-0.5">
+                        {dayMembers.slice(0, 4).map((member) => (
+                          <span
+                            key={member}
+                            title={member}
+                            className={`h-2 w-2 rounded-full ${getMemberTheme(member).dot}`}
+                          />
+                        ))}
+                        {dayMembers.length > 4 && (
+                          <span className="text-[9px] font-semibold text-stone-500">
+                            +{dayMembers.length - 4}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 rounded-full bg-stone-100 px-1 py-0.5 text-center text-[10px] font-semibold text-stone-600 sm:px-2 sm:text-xs">
+                        {doneCount}/{dayTasks.length}
+                      </div>
+                    </>
                   )}
 
-                  {dayTasks.slice(0, 1).map((t) => (
+                  {firstTask && firstTaskTheme && (
                     <div
-                      key={t.id}
-                      className="mt-1 hidden truncate text-xs text-stone-600 sm:block"
+                      className={`mt-1 hidden truncate text-xs font-medium sm:block ${firstTaskTheme.calendarText}`}
                     >
-                      {t.title}
+                      {firstTask.title}
                     </div>
-                  ))}
+                  )}
                 </button>
               );
             })}
@@ -949,7 +1033,7 @@ export default function Home() {
           <TaskList
             title={`${selectedDate} の予定`}
             list={selectedDateTasks}
-            getMemberColor={getColor}
+            getMemberTheme={getMemberTheme}
             displayTaskTime={displayTime}
             onToggle={toggleDone}
             onEdit={startEditingTask}
