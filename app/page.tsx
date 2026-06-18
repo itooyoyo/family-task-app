@@ -27,16 +27,16 @@ type Weather = {
 };
 
 const memberColors = [
-  "bg-blue-100 text-blue-800",
-  "bg-pink-100 text-pink-800",
-  "bg-green-100 text-green-800",
-  "bg-orange-100 text-orange-800",
-  "bg-purple-100 text-purple-800",
-  "bg-yellow-100 text-yellow-800",
+  "bg-sky-100 text-sky-700 border-sky-200",
+  "bg-rose-100 text-rose-700 border-rose-200",
+  "bg-emerald-100 text-emerald-700 border-emerald-200",
+  "bg-amber-100 text-amber-700 border-amber-200",
+  "bg-violet-100 text-violet-700 border-violet-200",
+  "bg-stone-100 text-stone-700 border-stone-200",
 ];
 
 const cardClass =
-  "bg-white/95 backdrop-blur p-4 rounded-2xl shadow-xl border border-white/40";
+  "bg-white/90 backdrop-blur rounded-3xl p-5 shadow-sm border border-stone-200";
 
 export default function Home() {
   const [members, setMembers] = useState<string[]>([]);
@@ -69,24 +69,18 @@ export default function Home() {
 
   useEffect(() => {
     const loadMembers = async () => {
-      const { data, error } = await supabase
-        .from("members")
-        .select("*")
-        .order("id");
-
-      if (!error && data) {
-        setMembers(data.map((m) => m.name));
-      }
+      const { data } = await supabase.from("members").select("*").order("id");
+      if (data) setMembers(data.map((m) => m.name));
     };
 
     const loadTasks = async () => {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from("tasks")
         .select("*")
         .order("date")
         .order("time");
 
-      if (!error && data) {
+      if (data) {
         setTasks(
           data.map((t) => ({
             ...t,
@@ -108,7 +102,6 @@ export default function Home() {
         const res = await fetch(
           "https://api.open-meteo.com/v1/forecast?latitude=35.708&longitude=139.752&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo"
         );
-
         const data = await res.json();
 
         setWeather({
@@ -223,7 +216,6 @@ export default function Home() {
       .single();
 
     if (error) {
-      console.error("タスク追加エラー", error);
       alert("タスク追加に失敗しました");
       return;
     }
@@ -250,7 +242,6 @@ export default function Home() {
     if (!target) return;
 
     const nextDone = !target.done;
-
     await supabase.from("tasks").update({ done: nextDone }).eq("id", id);
 
     setTasks(tasks.map((t) => (t.id === id ? { ...t, done: nextDone } : t)));
@@ -295,67 +286,68 @@ export default function Home() {
     return tasks.filter((t) => t.date === date);
   };
 
+  const TaskCard = ({ t }: { t: Task }) => (
+    <div
+      className={`flex items-center justify-between rounded-2xl border p-3 ${
+        t.done ? "bg-stone-50 border-stone-200" : "bg-white border-stone-200"
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={t.done}
+          onChange={() => toggleDone(t.id)}
+          className="mt-1 h-5 w-5"
+        />
+
+        <div>
+          <div
+            className={`font-semibold ${
+              t.done ? "line-through text-stone-400" : "text-stone-900"
+            }`}
+          >
+            {displayTime(t)}　{t.title}
+          </div>
+
+          <span
+            className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold border ${getColor(
+              t.member
+            )}`}
+          >
+            {t.member}
+          </span>
+        </div>
+      </div>
+
+      <button
+        onClick={() => deleteTask(t.id)}
+        className="text-rose-500 text-sm font-semibold"
+      >
+        削除
+      </button>
+    </div>
+  );
+
   const TaskList = ({ title, list }: { title: string; list: Task[] }) => {
     const doneCount = list.filter((t) => t.done).length;
 
     return (
       <div className={cardClass}>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-lg text-slate-900">{title}</h2>
+          <h2 className="font-semibold text-lg text-stone-900">{title}</h2>
           {list.length > 0 && (
-            <span className="text-sm text-slate-700">
+            <span className="text-sm text-stone-500">
               {doneCount}/{list.length} 完了
             </span>
           )}
         </div>
 
         {list.length === 0 ? (
-          <p className="text-slate-600">タスクはありません</p>
+          <p className="text-stone-500">タスクはありません</p>
         ) : (
           <div className="space-y-2">
             {list.map((t) => (
-              <div
-                key={t.id}
-                className={`flex items-center justify-between border rounded-xl p-3 ${
-                  t.done ? "bg-slate-50" : "bg-white"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    onChange={() => toggleDone(t.id)}
-                    className="mt-1 h-5 w-5"
-                  />
-
-                  <div>
-                    <div
-                      className={`font-bold ${
-                        t.done
-                          ? "line-through text-slate-500"
-                          : "text-slate-900"
-                      }`}
-                    >
-                      {displayTime(t)}　{t.title}
-                    </div>
-
-                    <span
-                      className={`inline-block mt-1 px-2 py-1 rounded-full text-sm ${getColor(
-                        t.member
-                      )}`}
-                    >
-                      {t.member}
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => deleteTask(t.id)}
-                  className="text-red-600 text-sm font-bold"
-                >
-                  削除
-                </button>
-              </div>
+              <TaskCard key={t.id} t={t} />
             ))}
           </div>
         )}
@@ -370,304 +362,251 @@ export default function Home() {
     label: string;
     data: WeatherItem;
   }) => (
-    <div className="rounded-2xl bg-white/15 p-4 text-white border border-white/20">
-      <div className="text-sm text-cyan-100">{label}</div>
-      <div className="text-2xl font-black mt-1">
+    <div className="rounded-3xl bg-white/80 p-4 border border-stone-200 shadow-sm">
+      <div className="text-sm text-stone-500">{label}</div>
+      <div className="text-2xl font-semibold text-stone-900 mt-1">
         {weatherIcon(data.code)} {data.max}℃
       </div>
-      <div className="text-xs text-slate-200 mt-1">
+      <div className="text-xs text-stone-500 mt-1">
         {weatherLabel(data.code)} / 降水 {data.precipitation}%
       </div>
     </div>
   );
 
-  const WeatherCard = ({
-    title,
-    data,
-  }: {
-    title: string;
-    data: WeatherItem;
-  }) => (
-    <div>
-      <h3 className="font-bold mb-2 text-slate-900">{title}</h3>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-blue-50 rounded-xl p-3">
-          <div className="text-sm text-slate-700">天気</div>
-          <div className="text-lg font-bold text-slate-900">
-            {weatherIcon(data.code)} {weatherLabel(data.code)}
-          </div>
-        </div>
-
-        <div className="bg-red-50 rounded-xl p-3">
-          <div className="text-sm text-slate-700">最高気温</div>
-          <div className="text-lg font-bold text-slate-900">{data.max}℃</div>
-        </div>
-
-        <div className="bg-sky-50 rounded-xl p-3">
-          <div className="text-sm text-slate-700">最低気温</div>
-          <div className="text-lg font-bold text-slate-900">{data.min}℃</div>
-        </div>
-
-        <div className="bg-slate-50 rounded-xl p-3">
-          <div className="text-sm text-slate-700">降水確率</div>
-          <div className="text-lg font-bold text-slate-900">
-            {data.precipitation}%
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-4 md:p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="text-white">
-          <p className="text-sm text-cyan-200">Family Schedule Board</p>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight">
-            家族タスク管理アプリ
-          </h1>
-          <p className="text-sm text-slate-300 mt-2">
-            今日やること、明日の予定、天気をひと目で確認
-          </p>
-        </div>
+    <main className="min-h-screen bg-gradient-to-br from-stone-50 via-sky-50 to-rose-50 p-4 md:p-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <header className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-sky-600 font-medium">
+              Family Life Board
+            </p>
+            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-stone-900">
+              家族タスク管理アプリ
+            </h1>
+            <p className="text-sm text-stone-500 mt-2">
+              今日の予定、明日の予定、天気をやさしく共有
+            </p>
+          </div>
 
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 p-5 text-white shadow-xl">
-            <div className="text-sm opacity-90">今日のタスク</div>
-            <div className="text-3xl font-black mt-1">{todayTasks.length}件</div>
-            <div className="text-sm mt-2">
+          <div className="hidden md:block rounded-3xl bg-white/80 border border-stone-200 p-4 shadow-sm text-right">
+            <div className="text-sm text-stone-500">Created by</div>
+            <div className="text-lg font-semibold text-stone-900">Dr. Ito</div>
+          </div>
+        </header>
+
+        <div className="grid md:grid-cols-4 gap-4">
+          <div className="rounded-3xl bg-white/80 border border-stone-200 p-5 shadow-sm">
+            <div className="text-sm text-stone-500">今日のタスク</div>
+            <div className="text-3xl font-semibold text-sky-600 mt-1">
+              {todayTasks.length}件
+            </div>
+            <div className="text-sm text-stone-500 mt-1">
               完了 {todayTasks.filter((t) => t.done).length}/{todayTasks.length}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 p-5 text-white shadow-xl">
-            <div className="text-sm opacity-90">明日のタスク</div>
-            <div className="text-3xl font-black mt-1">
+          <div className="rounded-3xl bg-white/80 border border-stone-200 p-5 shadow-sm">
+            <div className="text-sm text-stone-500">明日のタスク</div>
+            <div className="text-3xl font-semibold text-emerald-600 mt-1">
               {tomorrowTasks.length}件
             </div>
-            <div className="text-sm mt-2">
+            <div className="text-sm text-stone-500 mt-1">
               完了 {tomorrowTasks.filter((t) => t.done).length}/
               {tomorrowTasks.length}
             </div>
           </div>
+
+          {weather && (
+            <>
+              <WeatherMini label="今日の天気" data={weather.today} />
+              <WeatherMini label="明日の天気" data={weather.tomorrow} />
+            </>
+          )}
         </div>
 
-        {weather && (
-          <div className="grid md:grid-cols-2 gap-4">
-            <WeatherMini label="今日の天気" data={weather.today} />
-            <WeatherMini label="明日の天気" data={weather.tomorrow} />
-          </div>
-        )}
-
-        <div className="rounded-3xl bg-white/95 backdrop-blur p-5 shadow-2xl border border-white/40">
+        <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-sm text-blue-700 font-bold">Today&apos;s Focus</p>
-              <h2 className="text-2xl font-black text-slate-900">
-                本日の重要タスク
+              <p className="text-sm text-rose-500 font-medium">
+                Today&apos;s Focus
+              </p>
+              <h2 className="text-2xl font-semibold text-stone-900">
+                今日の予定
               </h2>
             </div>
-
-            <div className="text-right">
-              <div className="text-3xl font-black text-blue-700">
-                {todayTasks.length}
-              </div>
-              <div className="text-xs text-slate-600">件</div>
+            <div className="text-3xl font-semibold text-rose-500">
+              {todayTasks.length}
+              <span className="text-sm text-stone-500 ml-1">件</span>
             </div>
           </div>
 
           {todayTasks.length === 0 ? (
-            <p className="text-slate-600">今日は登録されたタスクがありません</p>
+            <p className="text-stone-500">今日は登録された予定がありません</p>
           ) : (
             <div className="space-y-3">
-              {todayTasks.slice(0, 5).map((t) => (
-                <div
-                  key={t.id}
-                  className={`flex items-center justify-between rounded-2xl p-4 border ${
-                    t.done
-                      ? "bg-slate-50 border-slate-200"
-                      : "bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-100"
-                  }`}
-                >
-                  <div>
-                    <div
-                      className={`text-lg font-black ${
-                        t.done
-                          ? "line-through text-slate-500"
-                          : "text-slate-900"
-                      }`}
-                    >
-                      {displayTime(t)}　{t.title}
-                    </div>
-
-                    <span
-                      className={`inline-block mt-2 px-3 py-1 rounded-full text-sm font-bold ${getColor(
-                        t.member
-                      )}`}
-                    >
-                      {t.member}
-                    </span>
-                  </div>
-
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    onChange={() => toggleDone(t.id)}
-                    className="h-6 w-6"
-                  />
-                </div>
+              {todayTasks.map((t) => (
+                <TaskCard key={t.id} t={t} />
               ))}
             </div>
           )}
         </div>
 
-        <div className={cardClass}>
-          <h2 className="font-bold mb-3 text-slate-900">メンバー登録</h2>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className={cardClass}>
+            <h2 className="font-semibold mb-3 text-stone-900">
+              メンバー登録
+            </h2>
 
-          <div className="flex gap-2">
-            <input
-              className="border p-2 rounded-xl flex-1 text-slate-900"
-              value={newMember}
-              onChange={(e) => setNewMember(e.target.value)}
-              placeholder="例：父、母、息子、娘"
-            />
+            <div className="flex gap-2">
+              <input
+                className="border border-stone-300 p-2 rounded-2xl flex-1 text-stone-900 bg-white"
+                value={newMember}
+                onChange={(e) => setNewMember(e.target.value)}
+                placeholder="例：父、母、息子、娘"
+              />
+
+              <button
+                onClick={addMember}
+                className="bg-stone-900 text-white px-4 rounded-2xl font-semibold"
+              >
+                追加
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {members.map((m) => (
+                <span
+                  key={m}
+                  className={`px-3 py-1 rounded-full text-sm font-semibold border ${getColor(
+                    m
+                  )}`}
+                >
+                  {m}
+                  <button
+                    onClick={() => deleteMember(m)}
+                    className="ml-2 font-bold"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className={cardClass}>
+            <h2 className="font-semibold mb-3 text-stone-900">タスク登録</h2>
+
+            <div className="grid grid-cols-1 gap-2">
+              <input
+                type="date"
+                className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
+                value={task.date}
+                onChange={(e) => setTask({ ...task, date: e.target.value })}
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="time"
+                  disabled={task.is_all_day}
+                  className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white disabled:bg-stone-100"
+                  value={task.time}
+                  onChange={(e) => setTask({ ...task, time: e.target.value })}
+                />
+
+                <input
+                  type="time"
+                  disabled={task.is_all_day}
+                  className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white disabled:bg-stone-100"
+                  value={task.end_time}
+                  onChange={(e) =>
+                    setTask({ ...task, end_time: e.target.value })
+                  }
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-stone-700 text-sm">
+                <input
+                  type="checkbox"
+                  checked={task.is_all_day}
+                  onChange={(e) =>
+                    setTask({
+                      ...task,
+                      is_all_day: e.target.checked,
+                      time: e.target.checked ? "" : task.time,
+                      end_time: e.target.checked ? "" : task.end_time,
+                    })
+                  }
+                />
+                終日・時間なし予定
+              </label>
+
+              <select
+                className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
+                value={task.member}
+                onChange={(e) => setTask({ ...task, member: e.target.value })}
+              >
+                <option value="">担当者選択</option>
+                {members.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                className="border border-stone-300 p-2 rounded-2xl text-stone-900 bg-white"
+                value={task.title}
+                placeholder="内容"
+                onChange={(e) => setTask({ ...task, title: e.target.value })}
+              />
+            </div>
 
             <button
-              onClick={addMember}
-              className="bg-gradient-to-r from-blue-600 to-cyan-500 text-white px-4 rounded-xl font-bold shadow"
+              onClick={addTask}
+              className="mt-3 bg-rose-500 text-white px-4 py-2 rounded-2xl font-semibold w-full"
             >
-              追加
+              タスクを追加
             </button>
           </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {members.map((m) => (
-              <span
-                key={m}
-                className={`px-3 py-1 rounded-full text-sm ${getColor(m)}`}
-              >
-                {m}
-                <button
-                  onClick={() => deleteMember(m)}
-                  className="ml-2 font-bold"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
         </div>
 
-        <div className={cardClass}>
-          <h2 className="font-bold mb-3 text-slate-900">タスク登録</h2>
-
-          <div className="grid md:grid-cols-5 gap-2">
-            <input
-              type="date"
-              className="border p-2 rounded-xl text-slate-900"
-              value={task.date}
-              onChange={(e) => setTask({ ...task, date: e.target.value })}
-            />
-
-            <input
-              type="time"
-              disabled={task.is_all_day}
-              className="border p-2 rounded-xl text-slate-900 disabled:bg-slate-100"
-              value={task.time}
-              onChange={(e) => setTask({ ...task, time: e.target.value })}
-            />
-
-            <input
-              type="time"
-              disabled={task.is_all_day}
-              className="border p-2 rounded-xl text-slate-900 disabled:bg-slate-100"
-              value={task.end_time}
-              onChange={(e) => setTask({ ...task, end_time: e.target.value })}
-            />
-
-            <select
-              className="border p-2 rounded-xl text-slate-900"
-              value={task.member}
-              onChange={(e) => setTask({ ...task, member: e.target.value })}
-            >
-              <option value="">担当者選択</option>
-              {members.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-
-            <input
-              className="border p-2 rounded-xl text-slate-900"
-              value={task.title}
-              placeholder="内容"
-              onChange={(e) => setTask({ ...task, title: e.target.value })}
-            />
-          </div>
-
-          <label className="mt-3 flex items-center gap-2 text-slate-800 font-bold">
-            <input
-              type="checkbox"
-              checked={task.is_all_day}
-              onChange={(e) =>
-                setTask({
-                  ...task,
-                  is_all_day: e.target.checked,
-                  time: e.target.checked ? "" : task.time,
-                  end_time: e.target.checked ? "" : task.end_time,
-                })
-              }
-            />
-            時間なし・終日予定
-          </label>
-
-          <button
-            onClick={addTask}
-            className="mt-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-white px-4 py-2 rounded-xl font-bold shadow"
-          >
-            タスク追加
-          </button>
-        </div>
-
-        <TaskList title="今日のタスク" list={todayTasks} />
         <TaskList title="明日のタスク" list={tomorrowTasks} />
 
         <div className={cardClass}>
           <div className="flex items-center justify-between mb-4">
             <button
               onClick={() => moveMonth(-1)}
-              className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-slate-800"
+              className="px-3 py-2 bg-stone-100 rounded-2xl font-medium text-stone-700"
             >
               ← 前月
             </button>
 
             <div className="text-center">
-              <h2 className="font-black text-lg text-slate-900">
+              <h2 className="font-semibold text-lg text-stone-900">
                 {currentYear}年 {currentMonth + 1}月
               </h2>
-              <button onClick={goToday} className="text-sm text-blue-700 mt-1">
+              <button onClick={goToday} className="text-sm text-sky-600 mt-1">
                 今日へ戻る
               </button>
             </div>
 
             <button
               onClick={() => moveMonth(1)}
-              className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-slate-800"
+              className="px-3 py-2 bg-stone-100 rounded-2xl font-medium text-stone-700"
             >
               翌月 →
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-sm mb-2 font-bold">
-            <div className="text-red-600">日</div>
+          <div className="grid grid-cols-7 gap-2 text-center text-sm mb-2 font-semibold">
+            <div className="text-rose-500">日</div>
             <div>月</div>
             <div>火</div>
             <div>水</div>
             <div>木</div>
             <div>金</div>
-            <div className="text-blue-600">土</div>
+            <div className="text-sky-500">土</div>
           </div>
 
           <div className="grid grid-cols-7 gap-2">
@@ -688,17 +627,15 @@ export default function Home() {
                 <button
                   key={date}
                   onClick={() => setSelectedDate(date)}
-                  className={`
-                    min-h-16 rounded-xl border p-1 text-left
-                    ${isToday ? "border-blue-600 border-2" : "border-slate-200"}
-                    ${isSelected ? "bg-blue-50" : "bg-white"}
-                  `}
+                  className={`min-h-16 rounded-2xl border p-2 text-left bg-white ${
+                    isToday ? "border-sky-500 border-2" : "border-stone-200"
+                  } ${isSelected ? "bg-sky-50" : ""}`}
                 >
-                  <div className="font-bold text-slate-900">{day}</div>
+                  <div className="font-semibold text-stone-900">{day}</div>
 
                   {dayTasks.length > 0 && (
-                    <div className="mt-1 text-xs bg-emerald-100 text-emerald-800 rounded px-1 font-bold">
-                      {doneCount}/{dayTasks.length} 完了
+                    <div className="mt-1 text-xs bg-rose-100 text-rose-700 rounded-full px-2 py-0.5 font-semibold">
+                      {doneCount}/{dayTasks.length}
                     </div>
                   )}
                 </button>
@@ -711,21 +648,8 @@ export default function Home() {
           <TaskList title={`${selectedDate} のタスク`} list={selectedDateTasks} />
         )}
 
-        <div className={cardClass}>
-          <h2 className="font-bold text-lg mb-4 text-slate-900">文京区の天気</h2>
-
-          {weather ? (
-            <div className="space-y-5">
-              <WeatherCard title="今日" data={weather.today} />
-              <WeatherCard title="明日" data={weather.tomorrow} />
-            </div>
-          ) : (
-            <p className="text-slate-600">天気を取得中です</p>
-          )}
-        </div>
-
-        <p className="text-center text-xs text-slate-400 pb-6">
-          Created by 伊藤直顕
+        <p className="text-center text-xs text-stone-400 pb-6">
+          Created by Dr. Ito
         </p>
       </div>
     </main>
